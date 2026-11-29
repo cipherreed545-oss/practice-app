@@ -1,0 +1,294 @@
+// Visits and the per-patient timeline.
+//
+// - A new visit is always a draft entered by the caller (the database enforces this).
+// - Its form data is checked against the JSON Schema of its form version, and keeps that version
+//   for life, even when edited later (CLAUDE.md rule 8).
+// - The visit's date, type and patient code live in their own columns; the API copies them into the
+//   form data and refuses a save where the two disagree.
+// - Edits must send back the `version` they read. If someone else saved in between, the edit is refused.
+// - Nothing can be verified or deleted here. Verification is Phase 3.
+import type { FastifyInstance } from 'fastify';
+import type { NewVisit, SavedVisit, Timeline, TimelineEntry, Visit, VisitData, VisitEdit, VisitType } from '@practice/shared';
+import { HttpError, notFound } from '../errors.ts';
+import { inPractice, type PracticeContext } from '../practice.ts';
+import { checkVisitData } from '../visitSchema.ts';
+import { patientParams, uuid } from './schemas.ts';
+
+const EARLIEST_DATE = '1900-01-01';
+
+/** Today's date in India, as YYYY-MM-DD. */
+export function todayInIndia(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+}
+
+const VISIT_COLUMNS = `
+  v.id, v.patient_id as "patientId", p.code as "patientCode", v.visit_date as "visitDate",
+  v.visit_type as "visitType", v.entry_mode as "entryMode", v.status, v.schema_version as "schemaVersion",
+  v.data, v.source_text as "sourceText", v.source_page_ref as "sourcePageRef", v.data_origin as "dataOrigin",
+  v.entered_by as "enteredBy", v.verified_by as "verifiedBy", v.created_at as "createdAt",
+  v.updated_at::text as "version"`;
+const FROM_VISITS = 'from visits v join patients p on p.id = v.patient_id and p.org_id = v.org_id';
+
+// ---- schemas -----------------------------------------------------------------------------------
+
+const visitDate = { type: 'string', format: 'date' } as const;
+const visitType = { type: 'string', enum: ['first_visit', 'follow_up'] } as const;
+const formData = { type: 'object' } as const;
+const sourceText = { type: ['string', 'null'], maxLength: 20000 } as const;
+const sourcePageRef = { type: ['string', 'null'], maxLength: 100 } as const;
+
+const visitResponse = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['id', 'patientId', 'patientCode', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'data',
+    'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'createdAt', 'version'],
+  properties: {
+    id: { type: 'string' }, patientId: { type: 'string' }, patientCode: { type: 'string' },
+    visitDate: { type: 'string' }, visitType: { type: 'string' }, entryMode: { type: 'string' },
+    status: { type: 'string' }, schemaVersion: { type: 'string' },
+    data: { type: 'object', additionalProperties: true },
+    sourceText: { type: ['string', 'null'] }, sourcePageRef: { type: ['string', 'null'] },
+    dataOrigin: { type: 'string' }, enteredBy: { type: ['string', 'null'] }, verifiedBy: { type: ['string', 'null'] },
+    createdAt: { type: 'string', format: 'date-time' }, version: { type: 'string' },
+  },
+} as const;
+
+const savedResponse = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['visit', 'warnings'],
+  properties: { visit: visitResponse, warnings: { type: 'array', items: { type: 'string' } } },
+} as const;
+
+const strings = { type: 'array', items: { type: 'string' } } as const;
+const timelineResponse = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['patient', 'visits'],
+  properties: {
+    patient: {
+      type: 'object', additionalProperties: false, required: ['id', 'code'],
+      properties: { id: { type: 'string' }, code: { type: 'string' } },
+    },
+    visits: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'enteredBy', 'verifiedBy',
+          'daysSincePrevious', 'complaints', 'medicines'],
+        properties: {
+          id: { type: 'string' }, visitDate: { type: 'string' }, visitType: { type: 'string' },
+          entryMode: { type: 'string' }, status: { type: 'string' }, schemaVersion: { type: 'string' },
+          enteredBy: { type: ['string', 'null'] }, verifiedBy: { type: ['string', 'null'] },
+          daysSincePrevious: { type: ['integer', 'null'] }, complaints: strings, medicines: strings,
+        },
+      },
+    },
+  },
+} as const;
+
+// ---- helpers -----------------------------------------------------------------------------------
+
+function checkDate(date: string): void {
+  if (date < EARLIEST_DATE) throw new HttpError(400, 'The visit date is too far in the past. Check the year.');
+  if (date > todayInIndia()) throw new HttpError(400, 'The visit date cannot be in the future.');
+}
+
+/** Copy the visit's own columns into the form data, refusing a save where they disagree. */
+function withVisitFields(data: VisitData, fields: Record<string, string>): VisitData {
+  const out: VisitData = { ...data };
+  for (const [key, value] of Object.entries(fields)) {
+    if (key in data && data[key] !== null && data[key] !== value) {
+      throw new HttpError(400, `The form's ${key.replaceAll('_', ' ')} (${String(data[key])}) does not match the visit (${value}).`);
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+const VISIT_FIELDS = ['schema_version', 'patient_id', 'visit_date', 'visit_type'];
+
+/** The form data without the copies of the visit's own columns (they are filled in again on save). */
+function withoutVisitFields(data: VisitData): VisitData {
+  return Object.fromEntries(Object.entries(data).filter(([k]) => !VISIT_FIELDS.includes(k)));
+}
+
+async function patientCode(ctx: PracticeContext, patientId: string): Promise<string> {
+  const r = await ctx.tx.query<{ code: string }>('select code from patients where id = $1 and org_id = $2', [patientId, ctx.orgId]);
+  const code = r.rows[0]?.code;
+  if (!code) throw notFound();
+  return code;
+}
+
+/** Plain-English notes about the visit's place in the patient's history. They never block a save. */
+async function warningsFor(ctx: PracticeContext, patientId: string, visitId: string | null, date: string, type: VisitType) {
+  const r = await ctx.tx.query<{ visitDate: string }>(
+    `select visit_date as "visitDate" from visits
+      where org_id = $1 and patient_id = $2 and visit_type = 'first_visit' and ($3::uuid is null or id <> $3)
+      order by visit_date`,
+    [ctx.orgId, patientId, visitId],
+  );
+  const firsts = r.rows.map((x) => x.visitDate);
+  const warnings: string[] = [];
+  if (type === 'first_visit' && firsts.length > 0) {
+    warnings.push(`This patient already has a first visit on ${firsts[0]}. Check whether this should be a follow-up.`);
+  }
+  if (type === 'follow_up') {
+    if (firsts.length === 0) warnings.push('This patient has no first visit yet. Old records are easiest to check when entered in date order.');
+    else if (date < firsts[0]!) warnings.push(`This follow-up is dated before the patient's first visit (${firsts[0]}). Check the date.`);
+  }
+  return warnings;
+}
+
+async function loadVisit(ctx: PracticeContext, visitId: string): Promise<Visit> {
+  const r = await ctx.tx.query<Visit>(`select ${VISIT_COLUMNS} ${FROM_VISITS} where v.id = $1 and v.org_id = $2`, [visitId, ctx.orgId]);
+  const visit = r.rows[0];
+  if (!visit) throw notFound();
+  return visit;
+}
+
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+function texts(data: VisitData, section: string, column: string): string[] {
+  const items = (data[section] as { items?: unknown } | undefined)?.items;
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((i) => (i as Record<string, unknown>)?.[column])
+    .filter((v): v is string => typeof v === 'string' && v.trim() !== '');
+}
+
+// ---- routes ------------------------------------------------------------------------------------
+
+export async function visitRoutes(app: FastifyInstance) {
+  app.post<{ Params: { orgId: string; patientId: string }; Body: NewVisit }>(
+    '/api/practices/:orgId/patients/:patientId/visits',
+    {
+      schema: {
+        params: patientParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['visitDate', 'visitType', 'entryMode', 'schemaVersion', 'data'],
+          properties: {
+            visitDate, visitType, entryMode: { type: 'string', enum: ['new', 'historical'] },
+            schemaVersion: { type: 'string', minLength: 1, maxLength: 20 }, data: formData, sourceText, sourcePageRef,
+          },
+        },
+        response: { 201: savedResponse },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body;
+      checkDate(body.visitDate);
+      const saved = await inPractice(request, request.params.orgId, async (ctx): Promise<SavedVisit> => {
+        const patientId = request.params.patientId;
+        const code = await patientCode(ctx, patientId);
+        const data = withVisitFields(body.data, {
+          schema_version: body.schemaVersion, patient_id: code, visit_date: body.visitDate, visit_type: body.visitType,
+        });
+        await checkVisitData(ctx.tx, body.schemaVersion, data);
+        const warnings = await warningsFor(ctx, patientId, null, body.visitDate, body.visitType);
+        const r = await ctx.tx.query<{ id: string }>(
+          `insert into visits(org_id, patient_id, visit_date, visit_type, entry_mode, schema_version, data, source_text, source_page_ref)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+          [ctx.orgId, patientId, body.visitDate, body.visitType, body.entryMode, body.schemaVersion, data,
+            body.sourceText ?? null, body.sourcePageRef ?? null],
+        );
+        return { visit: await loadVisit(ctx, r.rows[0]!.id), warnings };
+      });
+      return reply.code(201).send(saved);
+    },
+  );
+
+  app.get<{ Params: { orgId: string; visitId: string } }>(
+    '/api/practices/:orgId/visits/:visitId',
+    {
+      schema: {
+        params: { type: 'object', required: ['orgId', 'visitId'], additionalProperties: false, properties: { orgId: uuid, visitId: uuid } },
+        response: { 200: visitResponse },
+      },
+    },
+    (request) => inPractice(request, request.params.orgId, (ctx) => loadVisit(ctx, request.params.visitId)),
+  );
+
+  app.patch<{ Params: { orgId: string; visitId: string }; Body: VisitEdit }>(
+    '/api/practices/:orgId/visits/:visitId',
+    {
+      schema: {
+        params: { type: 'object', required: ['orgId', 'visitId'], additionalProperties: false, properties: { orgId: uuid, visitId: uuid } },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['version'],
+          minProperties: 2,
+          properties: { version: { type: 'string', minLength: 1, maxLength: 64 }, visitDate, visitType, data: formData, sourceText, sourcePageRef },
+        },
+        response: { 200: savedResponse },
+      },
+    },
+    (request) =>
+      inPractice(request, request.params.orgId, async (ctx): Promise<SavedVisit> => {
+        const body = request.body;
+        const current = await loadVisit(ctx, request.params.visitId);
+        if (current.status === 'verified' && ctx.role === 'data_entry') {
+          throw new HttpError(403, 'This visit has been verified. Only a practitioner or admin can change it.');
+        }
+        if (body.version !== current.version) {
+          throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
+        }
+        const date = body.visitDate ?? current.visitDate;
+        const type = body.visitType ?? current.visitType;
+        if (body.visitDate) checkDate(date);
+        // The visit keeps the form version it was first saved under.
+        // Without new form data, keep the saved data and refresh its copies of date and type.
+        const data = withVisitFields(body.data ?? withoutVisitFields(current.data), {
+          schema_version: current.schemaVersion, patient_id: current.patientCode, visit_date: date, visit_type: type,
+        });
+        await checkVisitData(ctx.tx, current.schemaVersion, data);
+        const r = await ctx.tx.query(
+          `update visits set visit_date = $3, visit_type = $4, data = $5,
+                  source_text = $6, source_page_ref = $7
+            where id = $1 and org_id = $2 and updated_at = $8::timestamptz`,
+          [current.id, ctx.orgId, date, type, data,
+            'sourceText' in body ? body.sourceText : current.sourceText,
+            'sourcePageRef' in body ? body.sourcePageRef : current.sourcePageRef,
+            current.version],
+        );
+        if (r.rowCount !== 1) throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
+        const warnings = await warningsFor(ctx, current.patientId, current.id, date, type);
+        return { visit: await loadVisit(ctx, current.id), warnings };
+      }),
+  );
+
+  app.get<{ Params: { orgId: string; patientId: string } }>(
+    '/api/practices/:orgId/patients/:patientId/timeline',
+    { schema: { params: patientParams, response: { 200: timelineResponse } } },
+    (request) =>
+      inPractice(request, request.params.orgId, async (ctx): Promise<Timeline> => {
+        const patientId = request.params.patientId;
+        const code = await patientCode(ctx, patientId);
+        const r = await ctx.tx.query<Visit>(
+          `select ${VISIT_COLUMNS} ${FROM_VISITS}
+            where v.org_id = $1 and v.patient_id = $2
+            order by v.visit_date, v.created_at, v.id`,
+          [ctx.orgId, patientId],
+        );
+        let previous: string | null = null;
+        const visits: TimelineEntry[] = r.rows.map((v) => {
+          const entry: TimelineEntry = {
+            id: v.id, visitDate: v.visitDate, visitType: v.visitType, entryMode: v.entryMode, status: v.status,
+            schemaVersion: v.schemaVersion, enteredBy: v.enteredBy, verifiedBy: v.verifiedBy,
+            daysSincePrevious: previous === null ? null : daysBetween(previous, v.visitDate),
+            complaints: texts(v.data, 'complaints', 'complaint'),
+            medicines: texts(v.data, 'prescription', 'medicine'),
+          };
+          previous = v.visitDate;
+          return entry;
+        });
+        return { patient: { id: patientId, code }, visits };
+      }),
+  );
+}

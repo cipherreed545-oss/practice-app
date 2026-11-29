@@ -746,6 +746,23 @@ insert into schema_versions(version, schema) values ('2.0', $schema_json${
    "additionalProperties": false
   }
  },
- "additionalProperties": false
+ "additionalProperties": false,
+ "if": {
+  "required": [
+   "visit_type"
+  ],
+  "properties": {
+   "visit_type": {
+    "const": "follow_up"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "background": false,
+   "lifestyle": false,
+   "physiology": false
+  }
+ }
 }$schema_json$::jsonb)
 on conflict (version) do nothing;

@@ -37,4 +37,5 @@ export default function setup() {
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   psql(readFileSync(`${ROOT}db/seed/dummy.sql`, 'utf8'), TEST_DB);
+  psql(readFileSync(`${ROOT}generated/seed_schema_version.sql`, 'utf8'), TEST_DB); // register the current form version
 }

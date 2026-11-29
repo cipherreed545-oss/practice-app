@@ -18,4 +18,5 @@ q -d "$DB" -f db/bootstrap.sql
 q -d "$DB" -c "alter role practice_app login;"   # local only: the API logs in over the local socket
 PGDATABASE="$DB" PGUSER=migrator "$PY" scripts/migrate.py
 q -d "$DB" -f db/seed/dummy.sql
+q -d "$DB" -f generated/seed_schema_version.sql   # register the current form version
 echo "Development database $DB is ready (dummy data)."

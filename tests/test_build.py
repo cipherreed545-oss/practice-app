@@ -91,6 +91,21 @@ def test_schema_rejects_bad_visits(edit):
     assert list(validator().iter_errors(r)) != []
 
 
+def test_baseline_sections_are_refused_on_follow_ups():
+    r = dict(sample_record(), visit_type="follow_up")
+    assert list(validator().iter_errors(r)) == []
+    r["lifestyle"] = {"diet_type": "vegetarian"}
+    assert list(validator().iter_errors(r)) != []
+    first = dict(sample_record(), lifestyle={"diet_type": "vegetarian"})
+    assert list(validator().iter_errors(first)) == []
+
+
+def test_visit_type_codes_must_match_the_database():
+    c = copy.deepcopy(CONFIG)
+    c["sections"][0]["fields"][2]["options"].append(opt("emergency"))
+    assert any("visit_type options must be exactly" in e for e in build.validate_config(c))
+
+
 def test_retired_options_stay_valid_for_saved_records_but_are_not_offered():
     c = copy.deepcopy(CONFIG)
     c["sections"][0]["fields"][4]["options"][2]["retired"] = True      # sex: other

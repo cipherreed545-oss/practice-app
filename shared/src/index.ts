@@ -57,4 +57,77 @@ export interface ConsentHistory {
   history: ConsentRecord[];
 }
 
+export type VisitType = 'first_visit' | 'follow_up';
+export type EntryMode = 'new' | 'historical';
+export type VisitStatus = 'draft' | 'verified';
+
+/** Form data for one visit, shaped by the visit schema of its version (option codes, not labels). */
+export type VisitData = Record<string, unknown>;
+
+export interface Visit {
+  id: string;
+  patientId: string;
+  patientCode: string;
+  visitDate: string;
+  visitType: VisitType;
+  entryMode: EntryMode;
+  status: VisitStatus;
+  schemaVersion: string;
+  data: VisitData;
+  sourceText: string | null;
+  sourcePageRef: string | null;
+  dataOrigin: string;
+  enteredBy: string | null;
+  verifiedBy: string | null;
+  createdAt: string;
+  /** Send back unchanged when editing; if someone else saved in between, the edit is refused. */
+  version: string;
+}
+
+export interface NewVisit {
+  visitDate: string;
+  visitType: VisitType;
+  entryMode: EntryMode;
+  schemaVersion: string;
+  data: VisitData;
+  sourceText?: string | null;
+  sourcePageRef?: string | null;
+}
+
+export interface VisitEdit {
+  version: string;
+  visitDate?: string;
+  visitType?: VisitType;
+  data?: VisitData;
+  sourceText?: string | null;
+  sourcePageRef?: string | null;
+}
+
+export interface SavedVisit {
+  visit: Visit;
+  /** Things worth a second look that do not stop the save, in plain English. */
+  warnings: string[];
+}
+
+export interface TimelineEntry {
+  id: string;
+  visitDate: string;
+  visitType: VisitType;
+  entryMode: EntryMode;
+  status: VisitStatus;
+  schemaVersion: string;
+  enteredBy: string | null;
+  verifiedBy: string | null;
+  /** Days since the previous visit in date order; null for the earliest. */
+  daysSincePrevious: number | null;
+  complaints: string[];
+  medicines: string[];
+}
+
+export interface Timeline {
+  patient: { id: string; code: string };
+  /** Oldest first, whatever order they were entered in. */
+  visits: TimelineEntry[];
+}
+
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';
