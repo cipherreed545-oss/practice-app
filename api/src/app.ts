@@ -12,12 +12,17 @@ import { visitRoutes } from './routes/visits.ts';
 import { reviewRoutes } from './routes/review.ts';
 import { scanRoutes } from './routes/scans.ts';
 import type { Storage } from './storage.ts';
+import type { IdentityProvider } from './idp.ts';
+import { peopleRoutes } from './routes/people.ts';
 
 export interface AppDeps {
   config: Config;
   db: Db;
   verifier: TokenVerifier;
   storage: Storage;
+  idp: IdentityProvider;
+  /** Development only: the accounts the dummy-user sign-in offers, besides the fixed dummy users. */
+  devAccounts?: () => { id: string; email: string }[];
   /** Present only in development mode: signs a token for a dummy user. */
   devSign?: (userId: string) => Promise<string>;
   /** Logger settings; false turns logging off (tests). */
@@ -120,12 +125,13 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'Not found.' }));
 
   app.register(healthRoutes);
-  if (deps.devSign) app.register(devRoutes, { sign: deps.devSign });
+  if (deps.devSign) app.register(devRoutes, { sign: deps.devSign, accounts: deps.devAccounts ?? (() => []) });
   app.register(meRoutes);
   app.register(patientRoutes);
   app.register(consentRoutes);
   app.register(visitRoutes);
   app.register(reviewRoutes);
   app.register(scanRoutes, { storage: deps.storage });
+  app.register(peopleRoutes, { idp: deps.idp });
   return app;
 }

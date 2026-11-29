@@ -213,4 +213,29 @@ export interface ScanList {
   scans: Scan[];
 }
 
+/** Someone who is or was in the practice. Shown to the practice's admins only. */
+export interface Member {
+  userId: string;
+  displayName: string | null;
+  email: string | null;
+  role: Role;
+  status: 'active' | 'removed';
+  updatedAt: string;
+}
+
+export interface MemberList {
+  members: Member[];
+}
+
+export interface NewMember {
+  email: string;
+  displayName: string;
+  role: Role;
+}
+
+/** Development only: everyone who can use the "Choose a dummy user" sign-in. */
+export interface DevAccountList {
+  accounts: { id: string; label: string }[];
+}
+
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';

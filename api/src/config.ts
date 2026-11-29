@@ -33,6 +33,8 @@ export interface Config {
   db: DbSettings;
   storage: StorageSettings;
   cognito?: CognitoSettings;
+  /** Development login only: where the local stand-in for Cognito keeps invited dummy people. */
+  devIdpFile?: string;
 }
 
 export class ConfigError extends Error {}
@@ -82,6 +84,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (config.db.user !== 'practice_app') {
     // Any other role could be the table owner or a superuser; the API must run under row-level security.
     throw new ConfigError('APP_DB_USER must be practice_app');
+  }
+  if (authMode === 'dev') {
+    config.devIdpFile = env.DEV_IDP_FILE?.trim() || '/tmp/practice-dev-idp.json';
   }
   if (authMode === 'cognito') {
     config.cognito = {

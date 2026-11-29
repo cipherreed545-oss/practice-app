@@ -25,7 +25,7 @@ describe('signing in', () => {
     renderAt('/sign-in');
     await userEvent.click(await screen.findByRole('button', { name: 'Practice A data entry' }));
     expect(await screen.findByRole('heading', { name: 'Patients' })).toBeInTheDocument();
-    expect(calls[0]).toMatchObject({ method: 'POST', body: { userId: meA.userId } });
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { userId: meA.userId } });
     expect(calls.find((c) => c.url.pathname === '/api/me')?.auth).toBe('Bearer tok-1');
     expect(screen.getByText(/Practice A \(dummy\) · Data entry/)).toBeInTheDocument();
   });

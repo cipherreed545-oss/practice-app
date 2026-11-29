@@ -23,9 +23,9 @@ describe('source code', () => {
     }
   });
 
-  it('only storage.ts talks to file storage', () => {
+  it('only storage.ts and idp.ts use the AWS libraries', () => {
     for (const { file, text } of sources()) {
-      if (file === 'storage.ts') continue;
+      if (file === 'storage.ts' || file === 'idp.ts') continue;
       expect(text, file).not.toMatch(/@aws-sdk/);
     }
   });

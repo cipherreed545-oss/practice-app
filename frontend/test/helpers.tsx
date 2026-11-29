@@ -24,6 +24,7 @@ export const STAFF = [
 /** Answers every test gets unless it says otherwise: the dummy staff, and no scanned pages. */
 function defaultRoute(method: string, path: string): Reply | undefined {
   if (method !== 'GET') return undefined;
+  if (path === '/api/dev/accounts') return { status: 404, body: { error: 'Not found.' } };   // sign-in keeps its fixed list
   if (path.endsWith('/staff')) return { body: { staff: STAFF } };
   if (/\/patients\/[^/]+\/scans$/.test(path)) return { body: { scans: [] } };
   return undefined;
