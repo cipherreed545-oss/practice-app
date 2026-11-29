@@ -1,0 +1,102 @@
+import Fastify, { type FastifyInstance, type FastifyLoggerOptions, type FastifyRequest } from 'fastify';
+import type { Config } from './config.ts';
+import type { Db, Tx } from './db.ts';
+import { AuthError, type TokenVerifier } from './auth.ts';
+import { HttpError, notSetUp } from './errors.ts';
+import { healthRoutes } from './routes/health.ts';
+import { devRoutes } from './routes/dev.ts';
+import { meRoutes } from './routes/me.ts';
+
+export interface AppDeps {
+  config: Config;
+  db: Db;
+  verifier: TokenVerifier;
+  /** Present only in development mode: signs a token for a dummy user. */
+  devSign?: (userId: string) => Promise<string>;
+  /** Logger settings; false turns logging off (tests). */
+  logger?: FastifyLoggerOptions | false;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    userId: string;
+    /** Run database work as the signed-in user, in one transaction. */
+    tx<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
+  }
+  interface FastifyContextConfig {
+    /** Routes marked public need no sign-in. */
+    public?: boolean;
+  }
+}
+
+// Logs must never contain patient data. Requests are logged as method and path only (no headers,
+// no bodies), and errors as their type, code and message only: database errors carry a "detail"
+// field that can include the row's values, so it is dropped. The stack holds code locations only.
+export const loggerOptions: FastifyLoggerOptions = {
+  level: 'info',
+  serializers: {
+    req: (req) => ({ method: req.method, url: req.routeOptions?.url ?? 'unknown route' }),
+    err: (err: Error & { code?: unknown; statusCode?: unknown }) => ({
+      type: err.name,
+      stack: err.stack ?? '',
+      code: err.code,
+      statusCode: err.statusCode,
+      message: err.message,
+    }),
+  },
+};
+
+export function buildApp(deps: AppDeps): FastifyInstance {
+  const app: FastifyInstance = Fastify({
+    logger: deps.logger ?? loggerOptions,
+    bodyLimit: 1024 * 1024,
+    // Refuse fields we did not ask for instead of quietly dropping them.
+    ajv: { customOptions: { removeAdditional: false } },
+  });
+
+  app.decorateRequest('userId', '');
+  app.decorateRequest('tx', function (this: FastifyRequest) {
+    throw new Error('not signed in');
+  });
+
+  // Every route needs a valid token unless it is marked public.
+  app.addHook('onRequest', async (request) => {
+    if (!request.routeOptions.url || request.routeOptions.config.public) return; // unknown routes fall through to 404
+    const header = request.headers.authorization ?? '';
+    const match = /^Bearer ([A-Za-z0-9._~+/=-]+)$/.exec(header);
+    if (!match?.[1]) throw new AuthError('No token');
+    const userId = await deps.verifier.verify(match[1]);
+    request.userId = userId;
+    request.tx = (work) =>
+      deps.db.withUser(userId, async (tx) => {
+        // A valid token is not enough: the person must also exist in our users table.
+        const me = await tx.query('select 1 from users where id = current_user_id()');
+        if (me.rowCount !== 1) throw notSetUp();
+        return work(tx);
+      });
+  });
+
+  app.setErrorHandler((err: Error & { validation?: unknown; statusCode?: number }, request, reply) => {
+    if (err instanceof AuthError) {
+      return reply.code(401).send({ error: 'Please sign in again.' });
+    }
+    if (err instanceof HttpError) {
+      return reply.code(err.statusCode).send({ error: err.message });
+    }
+    if (err.validation) {
+      return reply.code(400).send({ error: 'Some details are not valid.', details: err.message });
+    }
+    if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
+      return reply.code(err.statusCode).send({ error: 'The request could not be handled.' });
+    }
+    request.log.error({ err }, 'request failed');
+    return reply.code(500).send({ error: 'Something went wrong. Please try again.' });
+  });
+
+  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'Not found.' }));
+
+  app.register(healthRoutes);
+  if (deps.devSign) app.register(devRoutes, { sign: deps.devSign });
+  app.register(meRoutes);
+  return app;
+}

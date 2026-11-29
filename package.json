@@ -1,0 +1,11 @@
+{
+  "name": "practice-app",
+  "private": true,
+  "description": "Multi-practice Ayurveda visit records. See README.md.",
+  "engines": { "node": ">=24" },
+  "workspaces": ["shared", "api"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present"
+  }
+}

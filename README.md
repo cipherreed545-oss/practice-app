@@ -8,7 +8,10 @@ Phase 1 (foundation) is done:
 - Database migrations for plain PostgreSQL 15+ with row-level security forced on every table.
 - 60 automated tests prove practice isolation, role rules, no deletion, append-only consent and the AI eligibility gate.
 
-Not built yet: the API, the login (Cognito), the real web app, scans, admin screens. They are Phases 2 to 5.
+Phase 2 (core app) is in progress:
+- API skeleton (TypeScript, Fastify): token checking for Cognito, a development login for local use, `GET /api/me`, and one transaction per request that sets `app.user_id`. 34 API tests.
+
+Not built yet: patients, visits and timeline endpoints, the web app, scans, admin screens. They are Phases 2 to 5.
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
@@ -19,7 +22,10 @@ Not built yet: the API, the login (Cognito), the real web app, scans, admin scre
 | `db/bootstrap.sql` | Run once per database by an administrator. Creates the app role |
 | `db/migrations/` | Numbered SQL migrations. Never edit one after it is applied; add a new one |
 | `scripts/` | `build.py`, `migrate.py`, `pg_local.sh` (standard library and psql only) |
-| `tests/` | Isolation, catalog guard and build tests |
+| `tests/` | Isolation, catalog guard and build tests (Python, against the database directly) |
+| `api/` | The API (TypeScript, Fastify). `api/test/` holds its tests |
+| `shared/` | Types and dummy development users shared by the API and the web app |
+| `db/seed/dummy.sql` | Dummy practices, users and patients for local development and API tests |
 
 ## How the database enforces isolation
 - The API connects as `practice_app`, which is not a superuser and cannot bypass row-level security.
@@ -38,6 +44,20 @@ export PGHOST=/tmp/practice-pg PGPORT=55432 PGUSER=postgres   # printed by make 
 make test                              # builds a fresh database, applies migrations, runs all tests
 make db-stop
 ```
+`make test` runs the Python database tests and the API tests. `make check` also type-checks the TypeScript.
+
+### Run the API locally
+Needs Node 24 (`nvm install 24 && nvm use`; the version is in `.nvmrc`).
+```bash
+npm ci                                 # install packages
+make db-start                          # and export the PG* variables it prints
+make dev-db                            # rebuild practice_dev with dummy data
+cp .env.example .env                   # local settings: APP_ENV=local, AUTH_MODE=dev
+make api                               # API on http://127.0.0.1:3000
+```
+Sign in as a dummy user with `POST /api/dev/login` and `{"userId": "<id from shared/src/devUsers.ts>"}`, then send the returned token as `Authorization: Bearer <token>`.
+The development login only exists when `AUTH_MODE=dev`, and the API refuses to start with it unless `APP_ENV` is `local` or `test`.
+
 With Docker instead: `docker compose up -d`, then `export PGHOST=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres`.
 
 ## Changing the form

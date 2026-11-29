@@ -1,0 +1,32 @@
+-- DUMMY DATA ONLY, for local development and API tests. Never load into staging or production.
+-- Must match shared/src/devUsers.ts. Run as a superuser (row-level security is forced, even for the owner).
+-- Practice A and practice B both have a patient coded P001, so tests can prove codes never leak across practices.
+set session_replication_role = replica;  -- load raw rows without firing triggers
+
+insert into organizations(id, name) values
+  ('a0000000-0000-0000-0000-00000000000a', 'Practice A (dummy)'),
+  ('b0000000-0000-0000-0000-00000000000b', 'Practice B (dummy)');
+
+insert into users(id, email) values
+  ('a1000000-0000-0000-0000-000000000001', 'a.admin@example.test'),
+  ('a1000000-0000-0000-0000-000000000002', 'a.practitioner@example.test'),
+  ('a1000000-0000-0000-0000-000000000003', 'a.entry@example.test'),
+  ('b1000000-0000-0000-0000-000000000001', 'b.admin@example.test'),
+  ('b1000000-0000-0000-0000-000000000002', 'b.practitioner@example.test'),
+  ('b1000000-0000-0000-0000-000000000003', 'b.entry@example.test'),
+  ('c1000000-0000-0000-0000-000000000009', 'nobody@example.test');
+
+insert into memberships(user_id, org_id, role) values
+  ('a1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'admin'),
+  ('a1000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-00000000000a', 'practitioner'),
+  ('a1000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-00000000000a', 'data_entry'),
+  ('b1000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'admin'),
+  ('b1000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-00000000000b', 'practitioner'),
+  ('b1000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-00000000000b', 'data_entry');
+
+insert into patients(id, org_id, code) values
+  ('a2000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'P001'),
+  ('a2000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-00000000000a', 'P002'),
+  ('b2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'P001');
+
+set session_replication_role = default;
