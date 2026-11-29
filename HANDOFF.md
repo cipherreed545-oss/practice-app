@@ -40,7 +40,7 @@ Claude plan prices and limits, Bedrock model ids and availability in the account
 5. Question to Anthropic about using Claude outputs for training.
 
 ## Known technical gaps
-Users, memberships and staff names (`practice_staff`) are created by script until Phase 5. Record views are not logged yet (Phase 6).
+Record views are not logged yet, including identity details, name searches and scan images (Phase 6). Adding people uses a local stand-in for Cognito until Phase 7. Practices themselves are still created by an administrator script.
 
 ## Decision log (append new entries, newest last)
 - Phase 1 completed: schema, migrations for plain PostgreSQL, build script, 60 passing tests.
@@ -84,3 +84,5 @@ Users, memberships and staff names (`practice_staff`) are created by script unti
 - 2026-11-30: Medicine list API and screen. Writes are admins and practitioners only (database rules from 001 plus a role check for a clear message); names are tidied (single spaces) and repeats skipped, so a pasted price list can be added in one go; rename onto an existing name is refused; medicines are retired and restored, never deleted. The visit form suggests the practice's active medicines; the empty `formulary` list in `config/form_config.json` is no longer used.
 - 2026-11-30: Consent notices live in `config/consent_notices.json`, shared by API and web app through `shared/src/consentNotices.ts` (JSON import; `resolveJsonModule` is on). Only notices marked `current` can be chosen; the only one now is `draft-2026-11`, shown with a warning that a lawyer has not approved it. Recorded consents keep their version.
 - 2026-11-30: Fixed a test that compared practice B's whole patient list before and after; other test files add B patients at the same time, so it now checks only for the patient it tried to add.
+- 2026-11-30: Identity details. `GET`/`PUT .../patients/:id/identity` and `GET .../identity-search?name=` are the only endpoints that return names, phones or addresses, for practitioners and admins only (data entry gets 403 with a plain reason; another practice gets 404). The patient list's `hasIdentity` is null for data entry, because the database hides identity rows from them and "false" would mislead. Name search matches any part of the name, ignores capitals, treats % and _ literally, needs two letters, returns at most 50, and the screen searches only when typing pauses (each search is a look-up of identity details). A test sweeps every endpoint as data entry to prove no identity field ever appears.
+- 2026-11-30: Phase 5 is built. Its browser test is `e2e/admin.spec.ts`.

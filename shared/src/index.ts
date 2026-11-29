@@ -24,6 +24,22 @@ export interface PatientSummary {
   createdAt: string;
   visitCount: number;
   lastVisitDate: string | null;
+  /** Whether name, phone or address are recorded. Null for data entry, who cannot see identity details. */
+  hasIdentity: boolean | null;
+}
+
+/** Name, phone and address: practitioners and admins only. Kept apart from every other record. */
+export interface PatientIdentity {
+  fullName: string | null;
+  phone: string | null;
+  address: string | null;
+  updatedAt: string | null;
+}
+
+export interface IdentitySearchResult {
+  patientId: string;
+  code: string;
+  fullName: string;
 }
 
 export interface PatientList {

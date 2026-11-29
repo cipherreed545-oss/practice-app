@@ -100,3 +100,7 @@ pre.source { white-space: pre-wrap; font: inherit; margin: 0; }
 
 .medicines { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .medicines .actions button { font-size: 0.85rem; padding: 3px 8px; }
+
+.identity { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 8px; }
+.identity dt { color: var(--muted); }
+.identity dd { margin: 0; }
