@@ -117,7 +117,8 @@ def test_cannot_read_other_practices_audit_log():
 # ---- no deletion, no tampering ----------------------------------------------------------------
 
 @pytest.mark.parametrize("table", ["visits", "patients", "patient_identity", "formulary", "patient_consents",
-                                   "organizations", "memberships", "audit_log"])
+                                   "organizations", "memberships", "audit_log", "scans", "visit_reviews",
+                                   "practice_staff"])
 def test_nothing_can_be_deleted(table):
     must_fail("a_admin", f"delete from {table};", "permission denied")
 
