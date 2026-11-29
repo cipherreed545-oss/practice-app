@@ -73,7 +73,7 @@ Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.t
 | `GET` / `PUT /api/practices/:orgId/patients/:patientId/identity` | Read or save name, phone and address (practitioners and admins) |
 | `GET /api/practices/:orgId/identity-search?name=` | Find patients by any part of their name (practitioners and admins) |
 
-Phase 6 (security) is in progress:
+Phase 6 (security) is built in code; its "Done when" also needs a lawyer's review of consent and retention wording (see `docs/security/`):
 - Access log: every view of a patient's records (patient page, timeline, visit, identity details, name search, scanned pages, consent) and of the people list, review queue and the log itself is recorded, add-only, in the same transaction as the read. Search words are never stored. Admins see their practice's log on the "Access log" page and, on each patient page, who has viewed that patient.
 
 | Endpoint | What it does |
@@ -82,7 +82,9 @@ Phase 6 (security) is in progress:
 
 - Hardening: every API reply is marked "never cache" and carries protective headers; a per-person limit of 600 requests a minute; automatic sign-out after 15 minutes without activity (warning a minute before); the web app's headers and content security policy in `frontend/security-headers.ts` (sent by `vite preview` now, by CloudFront in Phase 7); in AWS the API refuses to start unless Cognito requires multi-factor sign-in for everyone. `make check` also scans tracked files for secrets and audits packages for known vulnerabilities.
 
-Not built yet: the Phase 6 security documents, Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
+- Security documents in `docs/security/`: threat model, the Phase 6 review (24 findings with outcomes), backups and recovery, breach-response runbook, and a DPDP checklist for the lawyer. The review is a self-review by Claude; an independent review and a penetration test are still required before real data.
+
+Not built yet: Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
@@ -98,6 +100,7 @@ Not built yet: the Phase 6 security documents, Phase 7 (AWS)., admin screens (Ph
 | `api/` | The API (TypeScript, Fastify). `api/test/` holds its tests |
 | `frontend/` | The web app (Vite, React, TypeScript). `frontend/test/` holds its tests |
 | `e2e/` | Browser tests of the whole app (Playwright) |
+| `docs/security/` | Threat model, security review, backups and recovery, breach runbook, DPDP checklist |
 | `shared/` | Types and dummy development users shared by the API and the web app |
 | `db/seed/dummy.sql` | Dummy practices, users and patients for local development and API tests |
 

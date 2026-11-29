@@ -33,7 +33,7 @@ Done when: practice A cannot open practice B's files (tested).
 ## Phase 5: Admin (BUILT: see README; `e2e/admin.spec.ts` covers people, identity details and consent)
 Prompt: "Add practice admin screens: invite users and set roles, manage the formulary, capture patient consent status, and manage the patient identity details (readable only by practitioners and admins)."
 
-## Phase 6: Security and compliance (use Opus 5.5)
+## Phase 6: Security and compliance (use Opus 5.5) (BUILT in code; documents in `docs/security/`; waiting on the lawyer's review)
 Prompt: "Review the whole project for security. Check row-level security on every table and storage rule, add multi-factor login for practitioners, logging of record views, security headers, input validation, backups and point-in-time recovery settings, and a breach-response runbook. Produce a checklist against the DPDP Rules, noting what a lawyer must confirm."
 Done when: review findings are fixed; a lawyer has reviewed consent and retention wording.
 
