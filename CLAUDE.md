@@ -20,7 +20,7 @@ A web app where independent Ayurvedic practices enter patient visit records (old
 4. All schema changes go in numbered migration files. Never edit the live database by hand.
 5. Every new table needs row-level security and a test proving that practice A cannot read or write practice B's rows.
 6. No real patient data in development, tests or screenshots. Use dummy records only.
-7. Do not store names, phone numbers or addresses outside `patient_identity`.
+7. Do not store patients' names, phone numbers or addresses outside `patient_identity`. (Staff display names live in `practice_staff`; they are not patient data.)
 8. Config changes must be additive (new fields or options). Old records keep the schema version they were saved under.
 9. UI text is in English. Use plain wording and sentence case.
 10. Do not delete records from the app. Use a status instead.
