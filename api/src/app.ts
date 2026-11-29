@@ -9,6 +9,7 @@ import { meRoutes } from './routes/me.ts';
 import { patientRoutes } from './routes/patients.ts';
 import { consentRoutes } from './routes/consents.ts';
 import { visitRoutes } from './routes/visits.ts';
+import { reviewRoutes } from './routes/review.ts';
 
 export interface AppDeps {
   config: Config;
@@ -110,5 +111,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(patientRoutes);
   app.register(consentRoutes);
   app.register(visitRoutes);
+  app.register(reviewRoutes);
   return app;
 }
