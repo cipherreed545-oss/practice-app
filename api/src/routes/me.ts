@@ -33,7 +33,7 @@ export async function meRoutes(app: FastifyInstance) {
       const practices = await tx.query<PracticeMembership>(
         `select o.id, o.name, m.role
            from memberships m join organizations o on o.id = m.org_id
-          where m.user_id = current_user_id()
+          where m.user_id = current_user_id() and m.status = 'active'
           order by o.name`,
       );
       return { userId: request.userId, email: user.rows[0]?.email ?? null, practices: practices.rows };

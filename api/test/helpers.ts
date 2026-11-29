@@ -6,6 +6,10 @@ import { createDevAuth, createVerifier } from '../src/auth.ts';
 import type { Config, DbSettings } from '../src/config.ts';
 import { createDb, createPool } from '../src/db.ts';
 import { s3Storage } from '../src/storage.ts';
+import { devIdentityProvider } from '../src/idp.ts';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { TEST_DB } from './globalSetup.ts';
 import { localStorage } from './storageEnv.ts';
 
@@ -34,12 +38,19 @@ const baseConfig = (authMode: 'dev' | 'cognito'): Config => ({
 export async function devApp(opts: { poolSize?: number; logger?: object } = {}) {
   const pool = createPool(dbSettings, opts.poolSize ?? 5);
   const dev = await createDevAuth();
-  const app = buildApp({ config: baseConfig('dev'), db: createDb(pool), storage: storageForTests.storage, verifier: dev.verifier, devSign: dev.sign, logger: opts.logger ?? false });
+  // Each test app gets its own throwaway stand-in for Cognito.
+  const idp = devIdentityProvider(join(mkdtempSync(join(tmpdir(), 'practice-idp-')), 'accounts.json'));
+  const app = buildApp({ config: baseConfig('dev'), db: createDb(pool), storage: storageForTests.storage, idp, verifier: dev.verifier,
+    devSign: dev.sign, devAccounts: idp.accounts, logger: opts.logger ?? false });
   const login = async (key: string) => {
     const res = await app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId: user(key) } });
     return (res.json() as { accessToken: string }).accessToken;
   };
-  return { app, pool, login, close: async () => { await app.close(); await pool.end(); } };
+  const loginAs = async (userId: string) => {
+    const res = await app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId } });
+    return (res.json() as { accessToken: string }).accessToken;
+  };
+  return { app, pool, login, loginAs, close: async () => { await app.close(); await pool.end(); } };
 }
 
 // A stand-in for Cognito: our own key pair served as a key set, with Cognito-shaped tokens.
@@ -52,7 +63,8 @@ export async function cognitoLikeApp() {
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'RS256', use: 'sig' };
   const verifier = createVerifier({ issuer: FAKE_COGNITO_ISSUER, clientId: FAKE_CLIENT_ID, key: createLocalJWKSet({ keys: [jwk] }) });
   const pool: pg.Pool = createPool(dbSettings, 2);
-  const app = buildApp({ config: baseConfig('cognito'), db: createDb(pool), storage: storageForTests.storage, verifier, logger: false });
+  const idp = { createUser: async () => { throw new Error('not used in these tests'); } };
+  const app = buildApp({ config: baseConfig('cognito'), db: createDb(pool), storage: storageForTests.storage, idp, verifier, logger: false });
 
   async function token(
     claims: Record<string, unknown> = {},

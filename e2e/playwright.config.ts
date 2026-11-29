@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
+export const E2E_IDP_FILE = '/tmp/practice-e2e-idp.json';   // people invited during browser tests
 const API_PORT = 3100;
 const WEB_PORT = 5174;
 const db = process.env.PGHOST ?? '/tmp/practice-pg';
@@ -32,6 +33,7 @@ export default defineConfig({
         APP_ENV: 'test', AUTH_MODE: 'dev', API_HOST: '127.0.0.1', API_PORT: String(API_PORT),
         APP_DB_HOST: db, APP_DB_PORT: process.env.PGPORT ?? '55432', APP_DB_NAME: 'practice_e2e', APP_DB_USER: 'practice_app',
         ...storageEnv,
+        DEV_IDP_FILE: E2E_IDP_FILE,
       },
     },
     {

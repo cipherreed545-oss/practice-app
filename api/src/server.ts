@@ -4,6 +4,7 @@ import { cognitoVerifier, createDevAuth } from './auth.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import { createDb, createPool } from './db.ts';
 import { s3Storage } from './storage.ts';
+import { cognitoIdentityProvider, devIdentityProvider } from './idp.ts';
 
 let config;
 try {
@@ -21,10 +22,11 @@ const storage = s3Storage(config.storage);
 let app;
 if (config.authMode === 'dev') {
   const dev = await createDevAuth();
-  app = buildApp({ config, db, storage, verifier: dev.verifier, devSign: dev.sign });
+  const idp = devIdentityProvider(config.devIdpFile!);
+  app = buildApp({ config, db, storage, idp, verifier: dev.verifier, devSign: dev.sign, devAccounts: idp.accounts });
   app.log.warn('Development login is on. Dummy data only.');
 } else {
-  app = buildApp({ config, db, storage, verifier: cognitoVerifier(config.cognito!) });
+  app = buildApp({ config, db, storage, idp: cognitoIdentityProvider(config.cognito!), verifier: cognitoVerifier(config.cognito!) });
 }
 app.addHook('onClose', () => db.close());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
