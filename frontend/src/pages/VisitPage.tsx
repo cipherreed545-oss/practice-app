@@ -1,15 +1,18 @@
-// Add a visit (new, or an old one from a paper record), or open an existing visit to view or edit it.
+// Add a visit (new, or an old one from a paper record), or open an existing visit to view, edit,
+// or (for practitioners) review it: verify, save and verify, or send it back with a note.
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { EntryMode, NewVisit, PatientDetail, SavedVisit, Timeline, Visit, VisitData, VisitEdit, VisitType } from '@practice/shared';
+import type { EntryMode, NewVisit, PatientDetail, PracticeMembership, SavedVisit, Visit, VisitData, VisitEdit, VisitType, Timeline } from '@practice/shared';
 import { ApiError, api } from '../api.ts';
 import { CURRENT_VERSION, configFor, copyableData, dataToSave, type FormConfig } from '../formConfig.ts';
+import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 import { VisitForm } from '../VisitForm.tsx';
 
-export interface SavedState {
-  saved: { visitDate: string; warnings: string[] };
+/** Passed to the page we return to after saving, so it can say what happened. */
+export interface NoticeState {
+  notice: { message: string; warnings: string[] };
 }
 
 /** /practices/:orgId/patients/:patientId/visits/new?mode=historical|new */
@@ -33,17 +36,16 @@ export function NewVisitPage() {
   return (
     <VisitEditor
       key={mode}
-      orgId={practice.id}
+      practice={practice}
       patient={{ id: patient.data.id, code: patient.data.code, visitCount: patient.data.visitCount }}
       config={config}
       mode={mode}
       existing={null}
-      readOnly={false}
     />
   );
 }
 
-/** /practices/:orgId/visits/:visitId */
+/** /practices/:orgId/visits/:visitId (add ?from=review to return to the review queue) */
 export function ExistingVisitPage() {
   const { practice, loading } = useCurrentPractice();
   const { visitId } = useParams();
@@ -60,42 +62,81 @@ export function ExistingVisitPage() {
   const v = visit.data;
   const config = configFor(v.schemaVersion);
   if (!config) return <ErrorMessage error={new Error(`Form version ${v.schemaVersion} is missing from this build.`)} />;
-  const readOnly = v.status === 'verified' && practice.role === 'data_entry';
   return (
     <VisitEditor
       key={v.version}
-      orgId={practice.id}
+      practice={practice}
       patient={{ id: v.patientId, code: v.patientCode, visitCount: 0 }}
       config={config}
       mode={v.entryMode}
       existing={v}
-      readOnly={readOnly}
     />
   );
 }
 
 interface EditorProps {
-  orgId: string;
+  practice: PracticeMembership;
   patient: { id: string; code: string; visitCount: number };
   config: FormConfig;
   mode: EntryMode;
   existing: Visit | null;
-  readOnly: boolean;
 }
 
-function VisitEditor({ orgId, patient, config, mode, existing, readOnly }: EditorProps) {
+const REVIEW_WORDS = { verified: 'Verified', reopened: 'Changed after verification, back to draft', sent_back: 'Sent back' } as const;
+
+function VisitEditor({ practice, patient, config, mode, existing }: EditorProps) {
+  const orgId = practice.id;
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const queryClient = useQueryClient();
-  const [visitDate, setVisitDate] = useState(existing?.visitDate ?? (mode === 'new' ? todayLocal() : ''));
-  const [visitType, setVisitType] = useState<VisitType>(existing?.visitType ?? (patient.visitCount === 0 ? 'first_visit' : 'follow_up'));
-  const [data, setData] = useState<VisitData>(existing?.data ?? {});
-  const [sourceText, setSourceText] = useState(existing?.sourceText ?? '');
-  const [sourcePageRef, setSourcePageRef] = useState(existing?.sourcePageRef ?? '');
+  const nameOf = useNames(orgId);
+
+  const initial = {
+    visitDate: existing?.visitDate ?? (mode === 'new' ? todayLocal() : ''),
+    visitType: existing?.visitType ?? ((patient.visitCount === 0 ? 'first_visit' : 'follow_up') as VisitType),
+    data: existing?.data ?? {},
+    sourceText: existing?.sourceText ?? '',
+    sourcePageRef: existing?.sourcePageRef ?? '',
+  };
+  const [visitDate, setVisitDate] = useState(initial.visitDate);
+  const [visitType, setVisitType] = useState<VisitType>(initial.visitType);
+  const [data, setData] = useState<VisitData>(initial.data);
+  const [sourceText, setSourceText] = useState(initial.sourceText);
+  const [sourcePageRef, setSourcePageRef] = useState(initial.sourcePageRef);
   const [error, setError] = useState<unknown>(null);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const timelineUrl = `/practices/${orgId}/patients/${patient.id}`;
+  const [sendBackOpen, setSendBackOpen] = useState(false);
+  const [sendBackNote, setSendBackNote] = useState('');
+
   const historical = mode === 'historical';
+  const isPractitioner = practice.role === 'practitioner';
+  const verified = existing?.status === 'verified';
+  const readOnly = verified && practice.role === 'data_entry';
+  const fromReview = params.get('from') === 'review';
+  const backUrl = fromReview ? `/practices/${orgId}/review` : `/practices/${orgId}/patients/${patient.id}`;
+  const snapshot = (d: typeof initial) =>
+    JSON.stringify([d.visitDate, d.visitType, dataToSave(config, d.data, d.visitType), d.sourceText.trim(), d.sourcePageRef.trim()]);
+  const dirty = snapshot({ visitDate, visitType, data, sourceText, sourcePageRef }) !== snapshot(initial);
+  const lastReview = existing?.reviews.at(-1);
+  const sentBack = existing && !verified && lastReview?.action === 'sent_back' ? lastReview : null;
+
+  function done(message: string, warnings: string[] = []) {
+    const state: NoticeState = { notice: { message, warnings } };
+    navigate(backUrl, { state });
+  }
+
+  async function run(work: () => Promise<void>) {
+    setError(null);
+    setBusy(true);
+    try {
+      await work();
+      await queryClient.invalidateQueries();
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  }
 
   async function copyPrevious() {
     setNote(null);
@@ -116,19 +157,17 @@ function VisitEditor({ orgId, patient, config, mode, existing, readOnly }: Edito
     }
   }
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!visitDate) {
-      setError(new Error('Enter the visit date.'));
-      return;
-    }
-    setSaving(true);
-    const toSave = dataToSave(config, data, visitType);
-    try {
+  function save(verify: boolean) {
+    return run(async () => {
+      if (!visitDate) throw new Error('Enter the visit date.');
+      const toSave = dataToSave(config, data, visitType);
       let saved: SavedVisit;
       if (existing) {
-        const edit: VisitEdit = { version: existing.version, visitDate, visitType, data: toSave, sourceText: sourceText.trim() || null, sourcePageRef: sourcePageRef.trim() || null };
+        const edit: VisitEdit = {
+          version: existing.version, visitDate, visitType, data: toSave,
+          sourceText: sourceText.trim() || null, sourcePageRef: sourcePageRef.trim() || null,
+          ...(verify ? { verify: true } : {}),
+        };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/visits/${existing.id}`, { method: 'PATCH', body: edit });
       } else {
         const body: NewVisit = {
@@ -138,83 +177,159 @@ function VisitEditor({ orgId, patient, config, mode, existing, readOnly }: Edito
         };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/patients/${patient.id}/visits`, { method: 'POST', body });
       }
-      await queryClient.invalidateQueries();
-      const state: SavedState = { saved: { visitDate: saved.visit.visitDate, warnings: saved.warnings } };
-      navigate(timelineUrl, { state });
-    } catch (err) {
-      setError(err);
-      setSaving(false);
-    }
+      const day = formatDate(saved.visit.visitDate);
+      const message = saved.visit.status === 'verified'
+        ? `Saved and verified the visit on ${day} (patient ${patient.code}).`
+        : `Saved the visit on ${day} as a draft (patient ${patient.code}).`;
+      done(message, saved.warnings);
+    });
   }
 
-  const title = existing
-    ? `Visit on ${formatDate(existing.visitDate)}`
-    : historical ? 'Add old visit from paper' : 'Add new visit';
+  function verifyOnly() {
+    return run(async () => {
+      const v = await api<Visit>(`/api/practices/${orgId}/visits/${existing!.id}/verify`, { method: 'POST', body: { version: existing!.version } });
+      done(`Verified the visit on ${formatDate(v.visitDate)} (patient ${patient.code}).`);
+    });
+  }
+
+  function sendBack() {
+    return run(async () => {
+      if (!sendBackNote.trim()) throw new Error('Write a note saying what needs checking.');
+      await api<Visit>(`/api/practices/${orgId}/visits/${existing!.id}/send-back`, {
+        method: 'POST', body: { version: existing!.version, note: sendBackNote.trim() },
+      });
+      done(`Sent the visit on ${formatDate(existing!.visitDate)} back with your note (patient ${patient.code}).`);
+    });
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void save(false);
+  }
+
+  const title = existing ? `Visit on ${formatDate(existing.visitDate)}` : historical ? 'Add old visit from paper' : 'Add new visit';
+  const showSidePanel = !!existing && isPractitioner && historical && !!existing.sourceText;
 
   return (
-    <main>
-      <p><Link to={timelineUrl}>← Patient {patient.code}</Link></p>
+    <main className={showSidePanel ? 'wide' : undefined}>
+      <p><Link to={backUrl}>{fromReview ? '← Review queue' : `← Patient ${patient.code}`}</Link></p>
       <h1>{title}</h1>
       {existing && (
         <p className="muted">
-          {existing.status === 'verified' ? 'Verified' : 'Draft'} · {existing.entryMode === 'historical' ? 'entered from paper' : 'new visit'} · form version {existing.schemaVersion}
+          Patient {patient.code} · {verified ? 'Verified' : 'Draft'} · {existing.entryMode === 'historical' ? 'entered from paper' : 'new visit'}
+          {' · '}entered by {nameOf(existing.enteredBy)} on {formatDate(existing.createdAt)}
+          {verified && <> · verified by {nameOf(existing.verifiedBy)} on {formatDate(existing.verifiedAt)}</>}
+          {' · '}form version {existing.schemaVersion}
         </p>
       )}
+      {sentBack && (
+        <div className="card notice" role="note">
+          <p><strong>Sent back by {nameOf(sentBack.byUser)} on {formatDate(sentBack.at)}:</strong> {sentBack.note}</p>
+        </div>
+      )}
       {readOnly && <p className="card">This visit has been verified. Only a practitioner or admin can change it.</p>}
-      <form onSubmit={save}>
-        <fieldset className="card" disabled={readOnly}>
-          <legend>Visit</legend>
-          <div className="grid">
-            <label className="field">
-              <span>Visit date *</span>
-              <input type="date" required value={visitDate} max={todayLocal()} onChange={(e) => setVisitDate(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>Visit type *</span>
-              <select value={visitType} onChange={(e) => setVisitType(e.target.value as VisitType)}>
-                <option value="first_visit">First visit · पहिली भेट</option>
-                <option value="follow_up">Follow-up · पुढील भेट</option>
-              </select>
-            </label>
-          </div>
-          {!readOnly && (
-            <button type="button" onClick={copyPrevious}>Copy from previous visit</button>
-          )}
-          {note && <p className="muted" role="status">{note}</p>}
-        </fieldset>
+      {existing && verified && !readOnly && (
+        <p className="muted">Changing anything sends this visit back to draft{isPractitioner ? '. Use “Save changes and verify” if you have checked it.' : ' for a practitioner to verify again.'}</p>
+      )}
 
-        {historical && (
+      <div className={showSidePanel ? 'review-layout' : undefined}>
+        {showSidePanel && (
+          <aside className="card side" aria-label="Paper record">
+            <h2>From the paper record</h2>
+            <p className="muted">{existing!.sourcePageRef ?? 'No page reference'}</p>
+            <pre className="source">{existing!.sourceText}</pre>
+          </aside>
+        )}
+        <form onSubmit={onSubmit}>
           <fieldset className="card" disabled={readOnly}>
-            <legend>From the paper record</legend>
-            <label className="field wide">
-              <span>Original text, as written</span>
-              <textarea rows={5} value={sourceText} onChange={(e) => setSourceText(e.target.value)} />
-            </label>
-            <p className="muted">Do not transcribe identity pages (such as page 1). Write [name] in place of any name.</p>
-            <label className="field">
-              <span>Page reference</span>
-              <input value={sourcePageRef} onChange={(e) => setSourcePageRef(e.target.value)} placeholder="For example File 12, page 7" />
-            </label>
+            <legend>Visit</legend>
+            <div className="grid">
+              <label className="field">
+                <span>Visit date *</span>
+                <input type="date" required value={visitDate} max={todayLocal()} onChange={(e) => setVisitDate(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>Visit type *</span>
+                <select value={visitType} onChange={(e) => setVisitType(e.target.value as VisitType)}>
+                  <option value="first_visit">First visit · पहिली भेट</option>
+                  <option value="follow_up">Follow-up · पुढील भेट</option>
+                </select>
+              </label>
+            </div>
+            {!readOnly && <button type="button" onClick={copyPrevious}>Copy from previous visit</button>}
+            {note && <p className="muted" role="status">{note}</p>}
           </fieldset>
-        )}
 
-        <VisitForm config={config} data={data} visitType={visitType} readOnly={readOnly} onChange={setData} />
+          {historical && (
+            <fieldset className="card" disabled={readOnly}>
+              <legend>From the paper record</legend>
+              <label className="field wide">
+                <span>Original text, as written</span>
+                <textarea rows={5} value={sourceText} onChange={(e) => setSourceText(e.target.value)} />
+              </label>
+              <p className="muted">Do not transcribe identity pages (such as page 1). Write [name] in place of any name.</p>
+              <label className="field">
+                <span>Page reference</span>
+                <input value={sourcePageRef} onChange={(e) => setSourcePageRef(e.target.value)} placeholder="For example File 12, page 7" />
+              </label>
+            </fieldset>
+          )}
 
-        {error !== null && <ErrorMessage error={error} />}
-        {error instanceof ApiError && error.status === 409 && (
-          <button type="button" onClick={() => queryClient.invalidateQueries({ queryKey: ['visit', orgId, existing?.id] })}>
-            Reload the latest version
-          </button>
-        )}
-        {!readOnly && (
-          <p className="actions">
-            <button type="submit" className="primary" disabled={saving}>
-              {saving ? 'Saving…' : existing ? 'Save changes' : 'Save as draft'}
-            </button>{' '}
-            <Link to={timelineUrl}>Cancel</Link>
-          </p>
-        )}
-      </form>
+          <VisitForm config={config} data={data} visitType={visitType} readOnly={readOnly} onChange={setData} />
+
+          {existing && existing.reviews.length > 0 && (
+            <section className="card" aria-label="Review history">
+              <h2>Review history</h2>
+              <ol className="history">
+                {existing.reviews.map((r, i) => (
+                  <li key={i}>
+                    {formatDate(r.at)} · {REVIEW_WORDS[r.action]} by {nameOf(r.byUser)}{r.note ? `: ${r.note}` : ''}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {error !== null && <ErrorMessage error={error} />}
+          {error instanceof ApiError && error.status === 409 && existing && (
+            <button type="button" onClick={() => queryClient.invalidateQueries({ queryKey: ['visit', orgId, existing.id] })}>
+              Reload the latest version
+            </button>
+          )}
+
+          {!readOnly && (
+            <div className="actions">
+              {(!existing || dirty) && (
+                <button type="submit" className={isPractitioner && existing ? undefined : 'primary'} disabled={busy}>
+                  {existing ? 'Save changes' : 'Save as draft'}
+                </button>
+              )}
+              {isPractitioner && existing && dirty && (
+                <button type="button" className="primary" disabled={busy} onClick={() => save(true)}>Save changes and verify</button>
+              )}
+              {isPractitioner && existing && !dirty && !verified && (
+                <button type="button" className="primary" disabled={busy} onClick={verifyOnly}>Verify</button>
+              )}
+              {isPractitioner && existing && !dirty && !verified && !sendBackOpen && (
+                <button type="button" disabled={busy} onClick={() => setSendBackOpen(true)}>Send back with a note</button>
+              )}
+              <Link to={backUrl}>Cancel</Link>
+            </div>
+          )}
+          {sendBackOpen && (
+            <div className="card">
+              <label className="field wide">
+                <span>What needs checking?</span>
+                <textarea rows={3} value={sendBackNote} onChange={(e) => setSendBackNote(e.target.value)} placeholder="For example: dose unclear, check page 7" />
+              </label>
+              <div className="actions">
+                <button type="button" className="primary" disabled={busy} onClick={sendBack}>Send back</button>
+                <button type="button" onClick={() => setSendBackOpen(false)}>Cancel</button>
+              </div>
+            </div>
+          )}
+        </form>
+      </div>
     </main>
   );
 }

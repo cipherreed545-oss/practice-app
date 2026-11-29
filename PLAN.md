@@ -22,7 +22,7 @@ Done when: consent purposes are captured, options are saved as codes, and tests 
 Prompt: "Implement sign-in, practice selection, patient list by code, config-driven visit entry (first visit and follow-up), and a visit timeline per patient. Include the historical entry mode."
 Done when: an operator can enter a patient's old visits in date order and see the timeline.
 
-## Phase 3: Verification workflow
+## Phase 3: Verification workflow (BUILT: see README; `e2e/verification.spec.ts` proves the "Done when")
 Prompt: "Add a practitioner review queue of draft visits. A practitioner can edit and verify. Show who entered and who verified each visit. Data entry operators cannot verify."
 Done when: tests prove operators cannot verify; the review queue works.
 

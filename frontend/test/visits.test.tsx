@@ -43,7 +43,7 @@ describe('timeline', () => {
     expect(items[0]).toHaveTextContent('Earliest visit · entered from paper · entered by you');
     expect(items[0]).toHaveTextContent('Medicines: Dummy churna');
     expect(items[1]).toHaveTextContent('52 days after the previous visit');
-    expect(items[1]).toHaveTextContent('entered by a colleague');
+    expect(items[1]).toHaveTextContent('entered by a former colleague'); // not in the staff list
     expect(list.getByRole('link', { name: /2 Mar 2020/ })).toHaveAttribute('href', `/practices/${A}/visits/v2`);
   });
 
@@ -157,6 +157,8 @@ describe('opening an existing visit', () => {
     renderAt(`/practices/${A}/visits/a3000000-0000-0000-0000-000000000001`);
     const complaint = within(await screen.findByRole('group', { name: 'Complaints 1' }));
     expect(complaint.getByLabelText('Complaint')).toHaveValue('cough');
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument(); // nothing changed yet
+    await userEvent.type(complaint.getByLabelText('Complaint'), ' at night');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('changed by someone else');
     expect(screen.getByRole('button', { name: 'Reload the latest version' })).toBeInTheDocument();

@@ -34,9 +34,10 @@ Saving a visit can return `warnings` (for example a follow-up dated before the f
 
 - Web app (Vite, React, TypeScript): sign-in, choose practice, patients list with search and "Add patient", patient page with timeline and consent status, and the visit form built from the config (English and Marathi labels, first-visit sections hidden on follow-ups, "Add old visit from paper" with original text and page reference, "Copy from previous visit", warnings and field errors in plain words).
 
-Phase 3 (verification) is in progress: the database rules and the API are built; the screens are next.
+Phase 3 (verification) is built. Its "Done when" is proven by a browser test: a practitioner finds a draft in the review queue, sends it back with a note, the operator fixes it, the practitioner verifies it; data entry has no Verify button and the API refuses them; practice B sees none of it.
+- Screens: "Review queue (n)" for practitioners and admins, grouped by patient; a review view with the paper record's original text beside the form; Verify, Save changes and verify, and Send back with a note; names of who entered, verified and sent back; review history on each visit.
 
-Not built yet: verification screens, scans (Phase 4), admin screens (Phase 5), Cognito sign-in (Phase 7).
+Not built yet: scans (Phase 4), admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout

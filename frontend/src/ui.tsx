@@ -41,8 +41,15 @@ export function useCurrentPractice(): { practice: PracticeMembership | null; loa
   };
 }
 
-export function formatDate(isoDate: string | null): string {
-  if (!isoDate) return '—';
-  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/**
+ * A date for the screen, such as "5 Mar 2020". A plain date (YYYY-MM-DD, like a visit date) is shown
+ * as written. A timestamp (like "verified at") is shown in this computer's time zone, so a save at
+ * 1 am in India is not shown as the day before.
+ */
+export function formatDate(value: string | null): string {
+  if (!value) return '—';
+  const opts = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+  if (value.length > 10) return new Date(value).toLocaleDateString('en-IN', opts);
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' });
 }
