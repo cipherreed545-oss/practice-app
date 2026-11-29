@@ -72,3 +72,43 @@ describe('multi-factor sign-in', () => {
     }
   });
 });
+
+describe('image processing', () => {
+  it('runs at most two at once; the rest wait their turn and all finish', async () => {
+    const { createSlots } = await import('../src/images.ts');
+    const run = createSlots(2);
+    let now = 0;
+    let most = 0;
+    const work = (ms: number) => run(async () => {
+      now += 1;
+      most = Math.max(most, now);
+      await new Promise((r) => setTimeout(r, ms));
+      now -= 1;
+      return ms;
+    });
+    const results = await Promise.all([30, 10, 20, 5, 15].map(work));
+    expect(results).toEqual([30, 10, 20, 5, 15]);
+    expect(most).toBe(2);
+  });
+
+  it('keeps to the limit when jobs queue up and new ones arrive as others finish', async () => {
+    const { createSlots } = await import('../src/images.ts');
+    const run = createSlots(1);
+    let now = 0;
+    let most = 0;
+    const job = () => run(async () => { now += 1; most = Math.max(most, now); await Promise.resolve(); now -= 1; });
+    const first = job();
+    const waiting = job();                      // queued behind the first
+    await first;
+    const newcomer = job();                     // arrives exactly as the first finishes
+    await Promise.all([waiting, newcomer]);
+    expect(most).toBe(1);
+  });
+
+  it('frees the slot when the work fails', async () => {
+    const { createSlots } = await import('../src/images.ts');
+    const run = createSlots(1);
+    await expect(run(async () => { throw new Error('bad image'); })).rejects.toThrow('bad image');
+    await expect(run(async () => 'next')).resolves.toBe('next');
+  });
+});
