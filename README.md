@@ -29,9 +29,10 @@ Not built yet: the API, the login (Cognito), the real web app, scans, admin scre
 
 ## Run it locally
 Needs Python 3.9+, the `psql` client, and PostgreSQL 15+ server binaries. Docker is optional.
+On macOS: `brew install postgresql@16`, then add `/opt/homebrew/opt/postgresql@16/bin` to your PATH so `psql` is found.
 
 ```bash
-pip install pytest jsonschema          # the build tests use jsonschema; they skip if it is missing
+python3 -m venv .venv && .venv/bin/pip install pytest jsonschema   # make uses .venv when present
 make db-start                          # throwaway local PostgreSQL (or: docker compose up -d)
 export PGHOST=/tmp/practice-pg PGPORT=55432 PGUSER=postgres   # printed by make db-start
 make test                              # builds a fresh database, applies migrations, runs all tests

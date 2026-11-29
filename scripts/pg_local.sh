@@ -7,8 +7,14 @@ set -euo pipefail
 
 DIR="${PRACTICE_PG_DIR:-/tmp/practice-pg}"
 PORT="${PRACTICE_PG_PORT:-55432}"
-BIN="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)"
-[ -n "$BIN" ] || { echo "PostgreSQL server binaries not found"; exit 1; }
+# Find the server binaries: $PG_BIN if set, then Debian/Ubuntu, then Homebrew (macOS), then PATH.
+BIN="${PG_BIN:-}"
+[ -n "$BIN" ] || BIN="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)"
+[ -n "$BIN" ] || BIN="$(ls -d /opt/homebrew/opt/postgresql@*/bin /usr/local/opt/postgresql@*/bin 2>/dev/null | sort -V | tail -1 || true)"
+[ -n "$BIN" ] || { command -v pg_ctl >/dev/null 2>&1 && BIN="$(dirname "$(command -v pg_ctl)")"; } || true
+[ -n "$BIN" ] || { echo "PostgreSQL server binaries not found (on macOS: brew install postgresql@16)"; exit 1; }
+# On macOS the server refuses to start without a valid locale.
+export LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
 # PostgreSQL refuses to run as root, so drop to a normal user when needed.
 if [ "$(id -u)" = 0 ]; then
