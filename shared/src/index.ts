@@ -85,6 +85,8 @@ export interface Visit {
   version: string;
   /** Verifications, returns to draft and send-backs, oldest first. Never changed. */
   reviews: VisitReview[];
+  /** Scanned pages that belong to this visit. */
+  scanIds: string[];
 }
 
 export type ReviewAction = 'verified' | 'reopened' | 'sent_back';
@@ -112,6 +114,7 @@ export interface NewVisit {
   data: VisitData;
   sourceText?: string | null;
   sourcePageRef?: string | null;
+  scanIds?: string[];
 }
 
 export interface VisitEdit {
@@ -121,6 +124,7 @@ export interface VisitEdit {
   data?: VisitData;
   sourceText?: string | null;
   sourcePageRef?: string | null;
+  scanIds?: string[];
   /** Practitioners only: save the changes and verify the result, in one step. */
   verify?: boolean;
 }
@@ -147,6 +151,7 @@ export interface TimelineEntry {
   daysSincePrevious: number | null;
   complaints: string[];
   medicines: string[];
+  scanCount: number;
 }
 
 export interface Timeline {
@@ -183,6 +188,29 @@ export interface StaffMember {
 
 export interface StaffList {
   staff: StaffMember[];
+}
+
+/** One scanned page image. The image itself is fetched from /api/practices/:orgId/scans/:id/image. */
+export interface Scan {
+  id: string;
+  patientId: string;
+  pageNumber: number | null;
+  rotation: 0 | 90 | 180 | 270;
+  /** Identity pages (such as page 1) open only for practitioners and admins. */
+  isIdentityPage: boolean;
+  status: 'active' | 'withdrawn';
+  contentType: string;
+  byteSize: number;
+  width: number | null;
+  height: number | null;
+  uploadedBy: string | null;
+  uploadedAt: string;
+  /** Visits this page is linked to, oldest first. */
+  visitIds: string[];
+}
+
+export interface ScanList {
+  scans: Scan[];
 }
 
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';

@@ -16,7 +16,7 @@ function visit(over: Partial<Visit> = {}): Visit {
     visitType: 'first_visit', entryMode: 'historical', status: 'draft', schemaVersion: '2.0',
     data: { complaints: { items: [{ complaint: 'cough', severity: 'moderate' }] }, prescription: { items: [{ medicine: 'Dummy churna', frequency: 'twice_daily' }] } },
     sourceText: 'Dummy text', sourcePageRef: 'File 1, page 3', dataOrigin: 'manual', enteredBy: meA.userId, verifiedBy: null, verifiedAt: null,
-    createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], ...over,
+    createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], ...over,
   };
 }
 
@@ -24,9 +24,9 @@ const timeline: Timeline = {
   patient: { id: PID, code: 'P001' },
   visits: [
     { id: 'v1', visitDate: '2020-01-10', visitType: 'first_visit', entryMode: 'historical', status: 'verified', schemaVersion: '2.0',
-      enteredBy: meA.userId, verifiedBy: 'x', verifiedAt: '2020-01-12T10:00:00Z', sentBack: null, daysSincePrevious: null, complaints: ['cough'], medicines: ['Dummy churna'] },
+      enteredBy: meA.userId, verifiedBy: 'x', verifiedAt: '2020-01-12T10:00:00Z', sentBack: null, daysSincePrevious: null, complaints: ['cough'], medicines: ['Dummy churna'], scanCount: 0 },
     { id: 'v2', visitDate: '2020-03-02', visitType: 'follow_up', entryMode: 'historical', status: 'draft', schemaVersion: '2.0',
-      enteredBy: 'someone-else', verifiedBy: null, verifiedAt: null, sentBack: null, daysSincePrevious: 52, complaints: ['cough less'], medicines: [] },
+      enteredBy: 'someone-else', verifiedBy: null, verifiedAt: null, sentBack: null, daysSincePrevious: 52, complaints: ['cough less'], medicines: [], scanCount: 0 },
   ],
 };
 

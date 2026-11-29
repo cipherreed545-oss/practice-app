@@ -17,12 +17,21 @@ export interface CognitoSettings {
   clientId: string;
 }
 
+/** Where scan images are kept: S3 in AWS, SeaweedFS (same S3 interface) on a developer's machine. */
+export interface StorageSettings {
+  bucket: string;
+  region: string;
+  /** Only for local storage; in AWS the S3 address comes from the region. */
+  endpoint?: string;
+}
+
 export interface Config {
   appEnv: string;
   authMode: AuthMode;
   host: string;
   port: number;
   db: DbSettings;
+  storage: StorageSettings;
   cognito?: CognitoSettings;
 }
 
@@ -60,7 +69,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       user: required(env, 'APP_DB_USER'),
       password: env.APP_DB_PASSWORD || undefined,
     },
+    storage: {
+      bucket: required(env, 'S3_BUCKET'),
+      region: env.S3_REGION?.trim() || 'ap-south-1',
+      endpoint: env.S3_ENDPOINT?.trim() || undefined,
+    },
   };
+  if (config.storage.endpoint && !DEV_LOGIN_ENVS.includes(appEnv)) {
+    // In AWS the API must talk to real S3 in its region, never to another storage service.
+    throw new ConfigError('S3_ENDPOINT is only allowed when APP_ENV is local or test');
+  }
   if (config.db.user !== 'practice_app') {
     // Any other role could be the table owner or a superuser; the API must run under row-level security.
     throw new ConfigError('APP_DB_USER must be practice_app');

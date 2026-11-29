@@ -27,7 +27,7 @@ const VISIT_COLUMNS = `
   v.visit_type as "visitType", v.entry_mode as "entryMode", v.status, v.schema_version as "schemaVersion",
   v.data, v.source_text as "sourceText", v.source_page_ref as "sourcePageRef", v.data_origin as "dataOrigin",
   v.entered_by as "enteredBy", v.verified_by as "verifiedBy", v.verified_at as "verifiedAt", v.created_at as "createdAt",
-  v.updated_at::text as "version"`;
+  v.updated_at::text as "version", v.scan_ids as "scanIds"`;
 const FROM_VISITS = 'from visits v join patients p on p.id = v.patient_id and p.org_id = v.org_id';
 
 // ---- schemas -----------------------------------------------------------------------------------
@@ -37,12 +37,13 @@ const visitType = { type: 'string', enum: ['first_visit', 'follow_up'] } as cons
 const formData = { type: 'object' } as const;
 const sourceText = { type: ['string', 'null'], maxLength: 20000 } as const;
 const sourcePageRef = { type: ['string', 'null'], maxLength: 100 } as const;
+const scanIds = { type: 'array', maxItems: 100, uniqueItems: true, items: { type: 'string', format: 'uuid' } } as const;
 
 export const visitResponse = {
   type: 'object',
   additionalProperties: false,
   required: ['id', 'patientId', 'patientCode', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'data',
-    'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'verifiedAt', 'createdAt', 'version', 'reviews'],
+    'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'verifiedAt', 'createdAt', 'version', 'reviews', 'scanIds'],
   properties: {
     id: { type: 'string' }, patientId: { type: 'string' }, patientCode: { type: 'string' },
     visitDate: { type: 'string' }, visitType: { type: 'string' }, entryMode: { type: 'string' },
@@ -52,6 +53,7 @@ export const visitResponse = {
     dataOrigin: { type: 'string' }, enteredBy: { type: ['string', 'null'] }, verifiedBy: { type: ['string', 'null'] },
     verifiedAt: { type: ['string', 'null'], format: 'date-time' },
     createdAt: { type: 'string', format: 'date-time' }, version: { type: 'string' },
+    scanIds: { type: 'array', items: { type: 'string' } },
     reviews: {
       type: 'array',
       items: {
@@ -92,13 +94,13 @@ const timelineResponse = {
         type: 'object',
         additionalProperties: false,
         required: ['id', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'enteredBy', 'verifiedBy',
-          'verifiedAt', 'sentBack', 'daysSincePrevious', 'complaints', 'medicines'],
+          'verifiedAt', 'sentBack', 'daysSincePrevious', 'complaints', 'medicines', 'scanCount'],
         properties: {
           id: { type: 'string' }, visitDate: { type: 'string' }, visitType: { type: 'string' },
           entryMode: { type: 'string' }, status: { type: 'string' }, schemaVersion: { type: 'string' },
           enteredBy: { type: ['string', 'null'] }, verifiedBy: { type: ['string', 'null'] },
           verifiedAt: { type: ['string', 'null'], format: 'date-time' }, sentBack: sentBackSchema,
-          daysSincePrevious: { type: ['integer', 'null'] }, complaints: strings, medicines: strings,
+          daysSincePrevious: { type: ['integer', 'null'] }, complaints: strings, medicines: strings, scanCount: { type: 'integer' },
         },
       },
     },
@@ -211,7 +213,7 @@ export async function visitRoutes(app: FastifyInstance) {
           required: ['visitDate', 'visitType', 'entryMode', 'schemaVersion', 'data'],
           properties: {
             visitDate, visitType, entryMode: { type: 'string', enum: ['new', 'historical'] },
-            schemaVersion: { type: 'string', minLength: 1, maxLength: 20 }, data: formData, sourceText, sourcePageRef,
+            schemaVersion: { type: 'string', minLength: 1, maxLength: 20 }, data: formData, sourceText, sourcePageRef, scanIds,
           },
         },
         response: { 201: savedResponse },
@@ -229,10 +231,10 @@ export async function visitRoutes(app: FastifyInstance) {
         await checkVisitData(ctx.tx, body.schemaVersion, data);
         const warnings = await warningsFor(ctx, patientId, null, body.visitDate, body.visitType);
         const r = await ctx.tx.query<{ id: string }>(
-          `insert into visits(org_id, patient_id, visit_date, visit_type, entry_mode, schema_version, data, source_text, source_page_ref)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+          `insert into visits(org_id, patient_id, visit_date, visit_type, entry_mode, schema_version, data, source_text, source_page_ref, scan_ids)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
           [ctx.orgId, patientId, body.visitDate, body.visitType, body.entryMode, body.schemaVersion, data,
-            body.sourceText ?? null, body.sourcePageRef ?? null],
+            body.sourceText ?? null, body.sourcePageRef ?? null, body.scanIds ?? []],
         );
         return { visit: await loadVisit(ctx, r.rows[0]!.id), warnings };
       });
@@ -263,7 +265,7 @@ export async function visitRoutes(app: FastifyInstance) {
           minProperties: 2,
           properties: {
             version: { type: 'string', minLength: 1, maxLength: 64 }, visitDate, visitType, data: formData, sourceText, sourcePageRef,
-            verify: { type: 'boolean' },
+            scanIds, verify: { type: 'boolean' },
           },
         },
         response: { 200: savedResponse },
@@ -291,12 +293,12 @@ export async function visitRoutes(app: FastifyInstance) {
         await checkVisitData(ctx.tx, current.schemaVersion, data);
         const r = await ctx.tx.query(
           `update visits set visit_date = $3, visit_type = $4, data = $5,
-                  source_text = $6, source_page_ref = $7
+                  source_text = $6, source_page_ref = $7, scan_ids = $9
             where id = $1 and org_id = $2 and updated_at = $8::timestamptz`,
           [current.id, ctx.orgId, date, type, data,
             'sourceText' in body ? body.sourceText : current.sourceText,
             'sourcePageRef' in body ? body.sourcePageRef : current.sourcePageRef,
-            current.version],
+            current.version, body.scanIds ?? current.scanIds],
         );
         if (r.rowCount !== 1) throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
         // The database has returned a changed visit to draft. Verifying is a separate step, in the same transaction.
@@ -336,6 +338,7 @@ export async function visitRoutes(app: FastifyInstance) {
             daysSincePrevious: previous === null ? null : daysBetween(previous, v.visitDate),
             complaints: texts(v.data, 'complaints', 'complaint'),
             medicines: texts(v.data, 'prescription', 'medicine'),
+            scanCount: v.scanIds.length,
           };
           previous = v.visitDate;
           return entry;

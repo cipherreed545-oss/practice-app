@@ -28,6 +28,13 @@ Phase 2 (core app) is built. Its "Done when" is proven by a browser test (`make 
 | `POST /api/practices/:orgId/visits/:visitId/send-back` | Keep a draft and send it back with a note (practitioners only) |
 | `GET /api/practices/:orgId/staff` | Display names of the people in the practice |
 
+| `POST /api/practices/:orgId/patients/:patientId/scans?pageNumber=&identityPage=` | Upload one page image (the request body is the JPEG, PNG or WebP file, up to 15 MB) |
+| `GET /api/practices/:orgId/patients/:patientId/scans` | The patient's pages: page number, rotation, identity flag, linked visits |
+| `GET /api/practices/:orgId/scans/:scanId/image` | The image itself (identity pages: practitioners and admins only; never cached) |
+| `PATCH /api/practices/:orgId/scans/:scanId` | Fix rotation or page number, mark an identity page, or withdraw a page |
+
+Visits accept `scanIds` (the pages that belong to them). Scan images go only through the API: the browser never gets a direct link to storage. Uploads are checked to be real images and re-saved without hidden metadata (such as GPS location); the stored name holds only codes.
+
 Editing a verified visit returns it to draft (the database does this) and the reply warns about it. Practitioners can send `"verify": true` with an edit to save and verify in one step.
 
 Saving a visit can return `warnings` (for example a follow-up dated before the first visit). They never block the save.
@@ -37,7 +44,9 @@ Saving a visit can return `warnings` (for example a follow-up dated before the f
 Phase 3 (verification) is built. Its "Done when" is proven by a browser test: a practitioner finds a draft in the review queue, sends it back with a note, the operator fixes it, the practitioner verifies it; data entry has no Verify button and the API refuses them; practice B sees none of it.
 - Screens: "Review queue (n)" for practitioners and admins, grouped by patient; a review view with the paper record's original text beside the form; Verify, Save changes and verify, and Send back with a note; names of who entered, verified and sent back; review history on each visit.
 
-Not built yet: scans (Phase 4), admin screens (Phase 5), Cognito sign-in (Phase 7).
+Phase 4 (scans) is in progress: the database rules and the API are built; the screens are next.
+
+Not built yet: scan screens, admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
@@ -79,6 +88,7 @@ Needs Node 24 (`nvm install 24 && nvm use`; the version is in `.nvmrc`).
 ```bash
 npm ci                                 # install packages
 make db-start                          # safe to run again; export the PG* variables it prints (VS Code terminals load them from .env)
+make storage-start                     # local scan storage (SeaweedFS: brew install seaweedfs); safe to run again
 make dev-db                            # rebuild practice_dev with dummy data
 cp .env.example .env                   # local settings: APP_ENV=local, AUTH_MODE=dev
 make api                               # API on http://127.0.0.1:3000

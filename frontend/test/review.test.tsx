@@ -29,7 +29,7 @@ function draft(over: Partial<Visit> = {}): Visit {
     id: VID, patientId: PID, patientCode: 'P001', visitDate: '2020-01-10', visitType: 'first_visit', entryMode: 'historical',
     status: 'draft', schemaVersion: '2.0', data: { complaints: { items: [{ complaint: 'cough' }] } },
     sourceText: '[name] c/o cough. 1-1-1 x 7 दि', sourcePageRef: 'File 1, page 3', dataOrigin: 'manual',
-    enteredBy: ENTRY, verifiedBy: null, verifiedAt: null, createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], ...over,
+    enteredBy: ENTRY, verifiedBy: null, verifiedAt: null, createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], ...over,
   };
 }
 

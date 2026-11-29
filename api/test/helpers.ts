@@ -5,7 +5,12 @@ import { buildApp } from '../src/app.ts';
 import { createDevAuth, createVerifier } from '../src/auth.ts';
 import type { Config, DbSettings } from '../src/config.ts';
 import { createDb, createPool } from '../src/db.ts';
+import { s3Storage } from '../src/storage.ts';
 import { TEST_DB } from './globalSetup.ts';
+import { localStorage } from './storageEnv.ts';
+
+const storageSettings = localStorage();
+export const storageForTests = { settings: storageSettings, storage: s3Storage(storageSettings) };
 
 export const dbSettings: DbSettings = {
   host: process.env.PGHOST ?? '',
@@ -21,13 +26,15 @@ export function user(key: string): string {
   return u.id;
 }
 
-const baseConfig = (authMode: 'dev' | 'cognito'): Config => ({ appEnv: 'test', authMode, host: '127.0.0.1', port: 0, db: dbSettings });
+const baseConfig = (authMode: 'dev' | 'cognito'): Config => ({
+  appEnv: 'test', authMode, host: '127.0.0.1', port: 0, db: dbSettings, storage: storageSettings,
+});
 
 /** An app in development-login mode, with a pool the test can inspect. */
 export async function devApp(opts: { poolSize?: number; logger?: object } = {}) {
   const pool = createPool(dbSettings, opts.poolSize ?? 5);
   const dev = await createDevAuth();
-  const app = buildApp({ config: baseConfig('dev'), db: createDb(pool), verifier: dev.verifier, devSign: dev.sign, logger: opts.logger ?? false });
+  const app = buildApp({ config: baseConfig('dev'), db: createDb(pool), storage: storageForTests.storage, verifier: dev.verifier, devSign: dev.sign, logger: opts.logger ?? false });
   const login = async (key: string) => {
     const res = await app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId: user(key) } });
     return (res.json() as { accessToken: string }).accessToken;
@@ -45,7 +52,7 @@ export async function cognitoLikeApp() {
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'RS256', use: 'sig' };
   const verifier = createVerifier({ issuer: FAKE_COGNITO_ISSUER, clientId: FAKE_CLIENT_ID, key: createLocalJWKSet({ keys: [jwk] }) });
   const pool: pg.Pool = createPool(dbSettings, 2);
-  const app = buildApp({ config: baseConfig('cognito'), db: createDb(pool), verifier, logger: false });
+  const app = buildApp({ config: baseConfig('cognito'), db: createDb(pool), storage: storageForTests.storage, verifier, logger: false });
 
   async function token(
     claims: Record<string, unknown> = {},
