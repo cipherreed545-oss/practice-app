@@ -2,9 +2,28 @@ import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { PatientDetail, Timeline } from '@practice/shared';
 import { api } from '../api.ts';
-import { useMe } from '../session.ts';
+import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
-import type { SavedState } from './VisitPage.tsx';
+import type { NoticeState } from './VisitPage.tsx';
+
+/** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
+export function Notice({ state }: { state: unknown }) {
+  const notice = (state as NoticeState | null)?.notice;
+  if (!notice) return null;
+  return (
+    <div className="card" role="status">
+      <p>{notice.message}</p>
+      {notice.warnings.length > 0 && (
+        <>
+          <p>Please check:</p>
+          <ul className="warnings">
+            {notice.warnings.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
 
 const PURPOSE_LABELS: Record<string, string> = {
   care_record: 'Keeping a care record',
@@ -17,7 +36,6 @@ export function PatientPage() {
   const { practice, loading } = useCurrentPractice();
   const { patientId } = useParams();
   const location = useLocation();
-  const saved = (location.state as SavedState | null)?.saved;
   const patient = useQuery({
     queryKey: ['patient', practice?.id, patientId],
     queryFn: () => api<PatientDetail>(`/api/practices/${practice!.id}/patients/${patientId}`),
@@ -40,19 +58,7 @@ export function PatientPage() {
         Added {formatDate(p.createdAt)} · {p.visitCount} {p.visitCount === 1 ? 'visit' : 'visits'} · last visit {formatDate(p.lastVisitDate)}
       </p>
 
-      {saved && (
-        <div className="card" role="status">
-          <p>Saved the visit on {formatDate(saved.visitDate)} as a draft.</p>
-          {saved.warnings.length > 0 && (
-            <>
-              <p>Please check:</p>
-              <ul className="warnings">
-                {saved.warnings.map((w) => <li key={w}>{w}</li>)}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+      <Notice state={location.state} />
 
       <p className="actions">
         <Link className="button primary" to={`${base}/visits/new?mode=historical`}>Add old visit from paper</Link>{' '}
@@ -80,7 +86,7 @@ export function PatientPage() {
 }
 
 function TimelineList({ orgId, patientId }: { orgId: string; patientId: string }) {
-  const me = useMe();
+  const nameOf = useNames(orgId);
   const tl = useQuery({
     queryKey: ['timeline', orgId, patientId],
     queryFn: () => api<Timeline>(`/api/practices/${orgId}/patients/${patientId}/timeline`),
@@ -109,8 +115,15 @@ function TimelineList({ orgId, patientId }: { orgId: string; patientId: string }
                 {' · '}
                 {v.entryMode === 'historical' ? 'entered from paper' : 'new visit'}
                 {' · '}
-                entered by {v.enteredBy === me.data?.userId ? 'you' : 'a colleague'}
+                entered by {nameOf(v.enteredBy)}
+                {v.status === 'verified' && <> · verified by {nameOf(v.verifiedBy)} on {formatDate(v.verifiedAt)}</>}
               </p>
+              {v.sentBack && (
+                <p className="note">
+                  Sent back by {nameOf(v.sentBack.byUser)} on {formatDate(v.sentBack.at)}: {v.sentBack.note}
+                  {v.sentBack.changedSince && ' (changed since)'}
+                </p>
+              )}
               {v.complaints.length > 0 && <p>Complaints: {v.complaints.join(', ')}</p>}
               {v.medicines.length > 0 && <p>Medicines: {v.medicines.join(', ')}</p>}
             </li>

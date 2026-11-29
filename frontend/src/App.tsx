@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { signOut } from './auth.ts';
-import { ROLE_LABELS, useMe, useToken } from './session.ts';
+import { ROLE_LABELS, useMe, useToken, useWaitingCount } from './session.ts';
 import { ChoosePracticePage } from './pages/ChoosePracticePage.tsx';
 import { PatientPage } from './pages/PatientPage.tsx';
 import { PatientsPage } from './pages/PatientsPage.tsx';
 import { SignInPage } from './pages/SignInPage.tsx';
 import { ExistingVisitPage, NewVisitPage } from './pages/VisitPage.tsx';
+import { ReviewQueuePage } from './pages/ReviewQueuePage.tsx';
 import { NotFound } from './ui.tsx';
 
 export function App() {
@@ -18,6 +19,7 @@ export function App() {
       <Route path="/practices/:orgId/patients/:patientId" element={<SignedIn><PatientPage /></SignedIn>} />
       <Route path="/practices/:orgId/patients/:patientId/visits/new" element={<SignedIn><NewVisitPage /></SignedIn>} />
       <Route path="/practices/:orgId/visits/:visitId" element={<SignedIn><ExistingVisitPage /></SignedIn>} />
+      <Route path="/practices/:orgId/review" element={<SignedIn><ReviewQueuePage /></SignedIn>} />
       <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
     </Routes>
   );
@@ -41,6 +43,7 @@ function Header() {
   const navigate = useNavigate();
   const practice = me.data?.practices.find((p) => p.id === orgId);
   const manyPractices = (me.data?.practices.length ?? 0) > 1;
+  const waiting = useWaitingCount(practice?.id, practice?.role);
 
   return (
     <header className="top">
@@ -52,6 +55,9 @@ function Header() {
           {practice.name} · {ROLE_LABELS[practice.role]}
           {manyPractices && <> · <Link to="/">Change practice</Link></>}
         </span>
+      )}
+      {practice && waiting.data !== undefined && (
+        <Link to={`/practices/${practice.id}/review`}>Review queue ({waiting.data})</Link>
       )}
       <span className="spacer" />
       {me.data?.email && <span className="muted">{me.data.email}</span>}
