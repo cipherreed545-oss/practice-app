@@ -57,13 +57,23 @@ Phase 5 (admin) is in progress:
 | `PATCH /api/practices/:orgId/members/:userId` | Change role or display name |
 | `POST /api/practices/:orgId/members/:userId/remove` | Remove a person (kept as removed, never deleted) |
 
-Not built yet: medicine list and consent screens, patient identity details (the rest of Phase 5), admin screens (Phase 5), Cognito sign-in (Phase 7).
+- Medicine list: "Medicines" page (everyone can see it; admins and practitioners add one or paste many, rename, retire, restore). The visit form's Medicine box suggests these names; other names can still be typed for old records.
+- Consent: on the patient page, practitioners and admins record consent per purpose (given or withdrawn, by the patient or a parent or guardian) under a notice version from `config/consent_notices.json`. Everyone sees the current status and history.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/practices/:orgId/formulary?includeRetired=` | The practice's medicine list |
+| `POST /api/practices/:orgId/formulary` | Add names: `{"names": ["...", "..."]}` (repeats are skipped) |
+| `PATCH /api/practices/:orgId/formulary` | Rename, retire or restore: `{"name", "newName"?, "active"?}` |
+
+Not built yet: patient identity details (the rest of Phase 5), admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
 | Path | What it is |
 |---|---|
 | `config/form_config.json` | Source of truth for form fields and options. Edit this, then `make build` |
+| `config/consent_notices.json` | Consent notice versions that can be chosen when recording consent (add versions; never remove one) |
 | `generated/` | Built files. Never edit by hand; CI fails if they are stale |
 | `db/bootstrap.sql` | Run once per database by an administrator. Creates the app role |
 | `db/migrations/` | Numbered SQL migrations. Never edit one after it is applied; add a new one |

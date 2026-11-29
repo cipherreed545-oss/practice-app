@@ -238,4 +238,22 @@ export interface DevAccountList {
   accounts: { id: string; label: string }[];
 }
 
+export { CONSENT_NOTICES, CURRENT_NOTICES, type ConsentNotice } from './consentNotices.ts';
+/** One medicine on a practice's list (formulary). Retired medicines stay for old records. */
+export interface Medicine {
+  name: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface MedicineList {
+  medicines: Medicine[];
+}
+
+export interface MedicinesAdded {
+  added: string[];
+  /** Names already on the list (or repeated in the paste), left as they were. */
+  skipped: string[];
+}
+
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';

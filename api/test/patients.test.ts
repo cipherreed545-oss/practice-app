@@ -29,7 +29,7 @@ function as(key: string) {
 const patients = (org: string) => `/api/practices/${org}/patients`;
 const patient = (org: string, id: string) => `${patients(org)}/${id}`;
 const consents = (org: string, id: string) => `${patient(org, id)}/consents`;
-const consent = { purpose: 'care_record', status: 'given', givenBy: 'patient', noticeVersion: 'n1' };
+const consent = { purpose: 'care_record', status: 'given', givenBy: 'patient', noticeVersion: 'draft-2026-11' };
 
 async function allIds(key: string, org: string): Promise<string[]> {
   const res = await as(key).get(`${patients(org)}?limit=200`);
@@ -78,10 +78,11 @@ describe('practice A cannot read practice B', () => {
 
 describe('practice A cannot write to practice B', () => {
   it("cannot add a patient to B's practice", async () => {
-    const before = await allIds('b_admin', B);
     const res = await as('a_admin').post(patients(B), { code: 'X900' });
     expect(res.statusCode).toBe(404);
-    expect(await allIds('b_admin', B)).toEqual(before);
+    // Other test files add their own patients to B at the same time, so check for this one only.
+    const b = (await as('b_admin').get(`${patients(B)}?code=X900`)).json().patients;
+    expect(b).toEqual([]);
   });
 
   it("cannot record consent for B's patient, through either address", async () => {
