@@ -6,7 +6,7 @@ A multi-practice web app for Ayurvedic visit records. Each practice's data is is
 Phase 1 (foundation) is done:
 - One config (`config/form_config.json`) generates the JSON Schema, a standalone form and the schema registration SQL.
 - Database migrations for plain PostgreSQL 15+ with row-level security forced on every table.
-- 60 automated tests prove practice isolation, role rules, no deletion, append-only consent and the AI eligibility gate.
+- Automated tests prove practice isolation, role rules, no deletion, append-only consent and the AI eligibility gate.
 
 Phase 2 (core app) is in progress:
 - API skeleton (TypeScript, Fastify): token checking for Cognito, a development login for local use, `GET /api/me`, and one transaction per request that sets `app.user_id`. 34 API tests.
@@ -61,9 +61,14 @@ The development login only exists when `AUTH_MODE=dev`, and the API refuses to s
 With Docker instead: `docker compose up -d`, then `export PGHOST=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres`.
 
 ## Changing the form
-1. Edit `config/form_config.json`. Make changes additive (new fields or options).
-2. `make build` and commit the generated files.
+Options are saved as codes, for example `{"code": "follow_up", "label_en": "Follow-up", "label_mr": "पुढील भेट"}`. Records hold the code, so labels can be reworded at any time. Codes never change.
+
+1. Edit `config/form_config.json`. Make changes additive: new fields or options. To stop offering an option, add `"retired": true` to it; never remove it or change its code.
+2. `make build` and commit the generated files, including `generated/versions/<version>/`.
 3. Bump `version` in the config for any change that affects saved records. Register the new schema with the generated `seed_schema_version.sql`. Old visits keep the version they were saved under.
+4. When a version is ready for real records, run `make release-form` and commit. A released version is frozen, and `make check` refuses any later config that removes or changes its sections, fields or option codes.
+
+Version 2.0 is not released yet: its option lists and Marathi labels are drafts waiting for practitioner review.
 
 ## Changing the database
 Add `db/migrations/00N_name.sql`. Every new table needs row-level security (enabled and forced), grants for `practice_app` that exclude DELETE, and tests in `tests/` showing practice A cannot read or write practice B's rows.

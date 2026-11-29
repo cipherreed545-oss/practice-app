@@ -1,0 +1,749 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Ayurveda visit record",
+ "description": "One record is one visit. Group visits by patient_id. Baseline sections are present on first visits only. GENERATED from config/form_config.json; do not edit.",
+ "type": "object",
+ "required": [
+  "schema_version",
+  "patient_id",
+  "visit_date",
+  "visit_type"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "2.0"
+  },
+  "patient_id": {
+   "title": "Patient ID (code only, no name or phone)",
+   "type": "string",
+   "minLength": 1
+  },
+  "visit_date": {
+   "title": "Visit date",
+   "type": "string",
+   "format": "date"
+  },
+  "visit_type": {
+   "title": "Visit type",
+   "type": "string",
+   "enum": [
+    "first_visit",
+    "follow_up"
+   ]
+  },
+  "age": {
+   "title": "Age (years)",
+   "type": [
+    "number",
+    "null"
+   ],
+   "minimum": 0,
+   "maximum": 120
+  },
+  "sex": {
+   "title": "Sex",
+   "type": [
+    "string",
+    "null"
+   ],
+   "enum": [
+    "female",
+    "male",
+    "other",
+    null
+   ]
+  },
+  "complaints": {
+   "type": "object",
+   "title": "Complaints",
+   "properties": {
+    "items": {
+     "title": "Complaints",
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "complaint": {
+        "title": "Complaint",
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "duration": {
+        "title": "Duration",
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "under_1_week",
+         "weeks_1_to_4",
+         "months_1_to_6",
+         "months_6_to_12",
+         "over_1_year",
+         null
+        ]
+       },
+       "severity": {
+        "title": "Severity",
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "mild",
+         "moderate",
+         "severe",
+         null
+        ]
+       },
+       "trend": {
+        "title": "Since last visit",
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "new",
+         "improved",
+         "same",
+         "worse",
+         null
+        ]
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "notes": {
+     "title": "Notes",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "background": {
+   "type": "object",
+   "title": "Background",
+   "properties": {
+    "occupation": {
+     "title": "Occupation",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "student",
+      "service",
+      "business",
+      "homemaker",
+      "manual_labour",
+      "retired",
+      "other",
+      null
+     ]
+    },
+    "work_environment": {
+     "title": "Work environment",
+     "type": "array",
+     "items": {
+      "enum": [
+       "air_conditioned",
+       "non_ac",
+       "outdoor",
+       "dusty_or_fumes",
+       "desk_or_computer",
+       "frequent_travel"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "past_history": {
+     "title": "Past history",
+     "type": "array",
+     "items": {
+      "enum": [
+       "diabetes",
+       "hypertension",
+       "asthma",
+       "thyroid",
+       "tuberculosis",
+       "heart_disease",
+       "cancer",
+       "skin_disease",
+       "surgery",
+       "allergy",
+       "other",
+       "none"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "family_history": {
+     "title": "Family history",
+     "type": "array",
+     "items": {
+      "enum": [
+       "diabetes",
+       "hypertension",
+       "asthma",
+       "thyroid",
+       "tuberculosis",
+       "heart_disease",
+       "cancer",
+       "skin_disease",
+       "other",
+       "none"
+      ]
+     },
+     "uniqueItems": true
+    }
+   },
+   "additionalProperties": false
+  },
+  "lifestyle": {
+   "type": "object",
+   "title": "Diet and lifestyle",
+   "properties": {
+    "diet_type": {
+     "title": "Diet",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "vegetarian",
+      "eggetarian",
+      "non_vegetarian",
+      null
+     ]
+    },
+    "appetite": {
+     "title": "Appetite",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "good",
+      "variable",
+      "poor",
+      null
+     ]
+    },
+    "tastes": {
+     "title": "Preferred tastes",
+     "type": "array",
+     "items": {
+      "enum": [
+       "sweet",
+       "sour",
+       "salty",
+       "pungent",
+       "bitter",
+       "astringent"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "tea_coffee_per_day": {
+     "title": "Tea or coffee per day (cups)",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "maximum": 30
+    },
+    "water_litres": {
+     "title": "Water per day (litres)",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "maximum": 10
+    },
+    "incompatible_food": {
+     "title": "Incompatible food habits",
+     "type": "array",
+     "items": {
+      "enum": [
+       "milk_with_fish",
+       "fruit_salad",
+       "milk_with_salty_food",
+       "curd_at_night",
+       "ice_cream_or_cold_drinks",
+       "none"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "exercise": {
+     "title": "Exercise",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "none",
+      "occasional",
+      "regular",
+      null
+     ]
+    },
+    "habits": {
+     "title": "Habits",
+     "type": "array",
+     "items": {
+      "enum": [
+       "tobacco",
+       "alcohol",
+       "smoking",
+       "none"
+      ]
+     },
+     "uniqueItems": true
+    }
+   },
+   "additionalProperties": false
+  },
+  "physiology": {
+   "type": "object",
+   "title": "Digestion, sleep and mind",
+   "properties": {
+    "bowel_per_day": {
+     "title": "Bowel movements per day",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "maximum": 10
+    },
+    "stool": {
+     "title": "Stool",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "hard",
+      "normal",
+      "loose",
+      "sticky",
+      "incomplete_evacuation",
+      null
+     ]
+    },
+    "thirst": {
+     "title": "Thirst",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "normal",
+      "excess",
+      "low",
+      null
+     ]
+    },
+    "sweat": {
+     "title": "Sweating",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "normal",
+      "excess",
+      "low",
+      "foul_smell",
+      null
+     ]
+    },
+    "sleep": {
+     "title": "Sleep",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "sound",
+      "disturbed",
+      "insomnia",
+      "excess_sleep",
+      null
+     ]
+    },
+    "stress": {
+     "title": "Stress level",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "none",
+      "mild",
+      "moderate",
+      "severe",
+      null
+     ]
+    },
+    "temperament": {
+     "title": "Temperament",
+     "type": "array",
+     "items": {
+      "enum": [
+       "calm",
+       "irritable",
+       "anxious",
+       "fearful",
+       "jealous",
+       "low_mood"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "menstrual_cycle": {
+     "title": "Menstrual cycle",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "regular",
+      "irregular",
+      "absent",
+      "not_applicable",
+      null
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "exam": {
+   "type": "object",
+   "title": "Examination",
+   "properties": {
+    "bp_systolic": {
+     "title": "BP systolic (mmHg)",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 50,
+     "maximum": 260
+    },
+    "bp_diastolic": {
+     "title": "BP diastolic (mmHg)",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 30,
+     "maximum": 160
+    },
+    "weight_kg": {
+     "title": "Weight (kg)",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 2,
+     "maximum": 300
+    },
+    "height_cm": {
+     "title": "Height (cm)",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 40,
+     "maximum": 230
+    },
+    "nadi": {
+     "title": "Pulse (nadi)",
+     "type": "array",
+     "items": {
+      "enum": [
+       "vata",
+       "pitta",
+       "kapha"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "tongue_coating": {
+     "title": "Tongue coating",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "none",
+      "white",
+      "yellow",
+      "brown",
+      "black_spots",
+      null
+     ]
+    },
+    "tongue_features": {
+     "title": "Tongue features",
+     "type": "array",
+     "items": {
+      "enum": [
+       "dentate",
+       "scalloped",
+       "pale",
+       "red",
+       "cracked"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "chest": {
+     "title": "Chest",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "clear",
+      "wheezing",
+      "crepitations",
+      "reduced_air_entry",
+      null
+     ]
+    },
+    "abdomen": {
+     "title": "Abdomen",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "soft",
+      "tender",
+      "distended",
+      null
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "assessment": {
+   "type": "object",
+   "title": "Assessment",
+   "properties": {
+    "prakriti": {
+     "title": "Prakriti",
+     "type": "array",
+     "items": {
+      "enum": [
+       "vata",
+       "pitta",
+       "kapha"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "agni": {
+     "title": "Agni",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "sama",
+      "manda",
+      "tikshna",
+      "vishama",
+      null
+     ]
+    },
+    "koshtha": {
+     "title": "Koshtha",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "mridu",
+      "madhyama",
+      "krura",
+      null
+     ]
+    },
+    "ama": {
+     "title": "Ama",
+     "type": [
+      "string",
+      "null"
+     ],
+     "enum": [
+      "present",
+      "absent",
+      null
+     ]
+    },
+    "diagnosis": {
+     "title": "Diagnosis",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "prescription": {
+   "type": "object",
+   "title": "Prescription and advice",
+   "properties": {
+    "items": {
+     "title": "Medicines",
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "medicine": {
+        "title": "Medicine",
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "form": {
+        "title": "Form",
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "churna",
+         "vati_tablet",
+         "kashaya",
+         "syrup",
+         "capsule",
+         "ghrita",
+         "taila",
+         "bhasma",
+         "other",
+         null
+        ]
+       },
+       "dose": {
+        "title": "Dose",
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "frequency": {
+        "title": "Frequency",
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "once_daily",
+         "twice_daily",
+         "three_times_daily",
+         "four_times_daily",
+         "at_bedtime",
+         "as_needed",
+         null
+        ]
+       },
+       "timing": {
+        "title": "Timing",
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "before_food",
+         "after_food",
+         "empty_stomach",
+         "with_food",
+         "bedtime",
+         null
+        ]
+       },
+       "anupana": {
+        "title": "Taken with",
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "warm_water",
+         "honey",
+         "milk",
+         "ghee",
+         "buttermilk",
+         "ginger_juice",
+         "other",
+         null
+        ]
+       },
+       "days": {
+        "title": "Days",
+        "type": [
+         "number",
+         "null"
+        ],
+        "minimum": 1,
+        "maximum": 365
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "advice": {
+     "title": "Advice",
+     "type": "array",
+     "items": {
+      "enum": [
+       "nasya",
+       "steam_inhalation",
+       "dhumapana",
+       "pranayama",
+       "yoga",
+       "avoid_cold_food",
+       "avoid_curd",
+       "avoid_incompatible_food",
+       "other"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "advice_notes": {
+     "title": "Advice notes",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "next_visit_days": {
+     "title": "Next visit after (days)",
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 1,
+     "maximum": 365
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "additionalProperties": false
+}

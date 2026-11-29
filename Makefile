@@ -1,4 +1,4 @@
-.PHONY: build check test db-start db-stop migrate dev-db api
+.PHONY: build check test db-start db-stop migrate dev-db api release-form node-version
 
 # Use the project virtual environment (.venv) when it exists, otherwise the system python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),$(abspath .venv/bin/python),python3)
@@ -6,11 +6,17 @@ PYTHON ?= $(if $(wildcard .venv/bin/python),$(abspath .venv/bin/python),python3)
 build:            ## regenerate schema, form and seed SQL from config/form_config.json
 	$(PYTHON) scripts/build.py
 
-check:            ## fail if generated files are stale, and type-check the TypeScript (used in CI)
+release-form:     ## freeze the current form version (only once practitioners have reviewed it)
+	$(PYTHON) scripts/build.py --release
+
+node-version:     ## the TypeScript code needs Node 24 or newer (see .nvmrc)
+	@node scripts/check_node.mjs
+
+check: node-version   ## fail if generated files are stale, and type-check the TypeScript (used in CI)
 	$(PYTHON) scripts/build.py --check
 	npm run typecheck
 
-test:             ## needs a running PostgreSQL and PG* variables (see README)
+test: node-version    ## needs a running PostgreSQL and PG* variables (see README)
 	$(PYTHON) -m pytest -q
 	PYTHON=$(PYTHON) npm test
 
