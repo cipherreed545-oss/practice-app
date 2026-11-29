@@ -15,27 +15,32 @@ function psql(sql: string, database: string, user = process.env.PGUSER) {
   });
 }
 
-export default function setup() {
+/** Create (or recreate) a database with the real migrations, the dummy seed and the current form version. */
+export function createTestDatabase(DBNAME: string) {
   if (!process.env.PGHOST) {
     throw new Error('PGHOST is not set. Start the local database first: make db-start (see README).');
   }
-  psql(`drop database if exists ${TEST_DB} with (force);`, 'postgres');
+  psql(`drop database if exists ${DBNAME} with (force);`, 'postgres');
   psql(
     `do $$ begin
        if not exists (select 1 from pg_roles where rolname = 'migrator') then
          create role migrator login nosuperuser nobypassrls; end if;
      end $$;
-     create database ${TEST_DB} owner migrator;`,
+     create database ${DBNAME} owner migrator;`,
     'postgres',
   );
-  psql(readFileSync(`${ROOT}db/bootstrap.sql`, 'utf8'), TEST_DB);
+  psql(readFileSync(`${ROOT}db/bootstrap.sql`, 'utf8'), DBNAME);
   // Local test database only: let the application role log in (over the local socket, no password).
-  psql('alter role practice_app login;', TEST_DB);
+  psql('alter role practice_app login;', DBNAME);
   const python = process.env.PYTHON ?? 'python3';
   execFileSync(python, [`${ROOT}scripts/migrate.py`], {
-    env: { ...process.env, PGDATABASE: TEST_DB, PGUSER: 'migrator' },
+    env: { ...process.env, PGDATABASE: DBNAME, PGUSER: 'migrator' },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
-  psql(readFileSync(`${ROOT}db/seed/dummy.sql`, 'utf8'), TEST_DB);
-  psql(readFileSync(`${ROOT}generated/seed_schema_version.sql`, 'utf8'), TEST_DB); // register the current form version
+  psql(readFileSync(`${ROOT}db/seed/dummy.sql`, 'utf8'), DBNAME);
+  psql(readFileSync(`${ROOT}generated/seed_schema_version.sql`, 'utf8'), DBNAME); // register the current form version
+}
+
+export default function setup() {
+  createTestDatabase(TEST_DB);
 }

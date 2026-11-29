@@ -8,7 +8,7 @@ Phase 1 (foundation) is done:
 - Database migrations for plain PostgreSQL 15+ with row-level security forced on every table.
 - Automated tests prove practice isolation, role rules, no deletion, append-only consent and the AI eligibility gate.
 
-Phase 2 (core app) is in progress:
+Phase 2 (core app) is built. Its "Done when" is proven by a browser test (`make e2e`): an operator enters a patient's old visits out of order and sees the timeline in date order, and another practice cannot see them.
 - API skeleton (TypeScript, Fastify): token checking for Cognito, a development login for local use, `GET /api/me`, and one transaction per request that sets `app.user_id`.
 - Patients API: list and search by code, add a patient, view one patient, and consent by purpose (recorded by practitioners and admins only). Another practice's records answer "Not found."
 
@@ -26,9 +26,9 @@ Phase 2 (core app) is in progress:
 
 Saving a visit can return `warnings` (for example a follow-up dated before the first visit). They never block the save.
 
-- Web app shell (Vite, React, TypeScript): sign-in, choose practice, patients list with search and "Add patient", and a patient page with consent status.
+- Web app (Vite, React, TypeScript): sign-in, choose practice, patients list with search and "Add patient", patient page with timeline and consent status, and the visit form built from the config (English and Marathi labels, first-visit sections hidden on follow-ups, "Add old visit from paper" with original text and page reference, "Copy from previous visit", warnings and field errors in plain words).
 
-Not built yet: the visit form and timeline screens (next), verification (Phase 3), scans, admin screens.
+Not built yet: verification (Phase 3), scans (Phase 4), admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
@@ -42,6 +42,7 @@ Not built yet: the visit form and timeline screens (next), verification (Phase 3
 | `tests/` | Isolation, catalog guard and build tests (Python, against the database directly) |
 | `api/` | The API (TypeScript, Fastify). `api/test/` holds its tests |
 | `frontend/` | The web app (Vite, React, TypeScript). `frontend/test/` holds its tests |
+| `e2e/` | Browser tests of the whole app (Playwright) |
 | `shared/` | Types and dummy development users shared by the API and the web app |
 | `db/seed/dummy.sql` | Dummy practices, users and patients for local development and API tests |
 
@@ -62,7 +63,7 @@ export PGHOST=/tmp/practice-pg PGPORT=55432 PGUSER=postgres   # printed by make 
 make test                              # builds a fresh database, applies migrations, runs all tests
 make db-stop
 ```
-`make test` runs the Python database tests, the API tests and the web app tests. `make check` also type-checks the TypeScript.
+`make test` runs the Python database tests, the API tests and the web app tests. `make e2e` runs the browser test of the whole app against its own database (`practice_e2e`) and ports (3100, 5174); the first time, run `npx playwright install chromium`. `make check` also type-checks the TypeScript.
 
 ### Run the API locally
 Needs Node 24 (`nvm install 24 && nvm use`; the version is in `.nvmrc`).

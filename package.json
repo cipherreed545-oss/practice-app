@@ -11,8 +11,12 @@
     "frontend"
   ],
   "scripts": {
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "test": "npm test --workspaces --if-present",
-    "dev:web": "npm run dev -w frontend"
+    "dev:web": "npm run dev -w frontend",
+    "e2e": "cd e2e && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

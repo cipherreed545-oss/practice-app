@@ -6,6 +6,7 @@ import { ChoosePracticePage } from './pages/ChoosePracticePage.tsx';
 import { PatientPage } from './pages/PatientPage.tsx';
 import { PatientsPage } from './pages/PatientsPage.tsx';
 import { SignInPage } from './pages/SignInPage.tsx';
+import { ExistingVisitPage, NewVisitPage } from './pages/VisitPage.tsx';
 import { NotFound } from './ui.tsx';
 
 export function App() {
@@ -15,6 +16,8 @@ export function App() {
       <Route path="/" element={<SignedIn><ChoosePracticePage /></SignedIn>} />
       <Route path="/practices/:orgId/patients" element={<SignedIn><PatientsPage /></SignedIn>} />
       <Route path="/practices/:orgId/patients/:patientId" element={<SignedIn><PatientPage /></SignedIn>} />
+      <Route path="/practices/:orgId/patients/:patientId/visits/new" element={<SignedIn><NewVisitPage /></SignedIn>} />
+      <Route path="/practices/:orgId/visits/:visitId" element={<SignedIn><ExistingVisitPage /></SignedIn>} />
       <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
     </Routes>
   );
