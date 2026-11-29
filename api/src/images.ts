@@ -20,9 +20,37 @@ export interface CleanImage {
   sha256: string;
 }
 
+/**
+ * Lets at most `max` pieces of work run at once; the rest wait their turn (found in the Phase 6
+ * review: decoding a very large photo can use around 300 MB, so many uploads at once could exhaust
+ * the server's memory).
+ */
+export function createSlots(max: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async function run<T>(work: () => Promise<T>): Promise<T> {
+    if (running < max) running += 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));   // the slot is handed over to us
+    try {
+      return await work();
+    } finally {
+      // Hand the slot straight to the next in line (simplest to reason about: the count never dips).
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
+    }
+  };
+}
+
+const imageSlot = createSlots(2);   // per API process
+
 export async function cleanImage(input: Buffer): Promise<CleanImage> {
   if (input.length === 0) throw new HttpError(400, 'The file is empty.');
   if (input.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'The image is larger than 15 MB.');
+  return imageSlot(() => decodeAndResave(input));
+}
+
+async function decodeAndResave(input: Buffer): Promise<CleanImage> {
   const options = { failOn: 'error', limitInputPixels: 80_000_000 } as const;
   let format: Format;
   try {

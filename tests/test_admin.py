@@ -204,3 +204,19 @@ def test_identity_details_stay_with_their_patient_and_practice():
     scalar("a_pract", f"update patient_identity set patient_id='{PAT['A2']}', org_id='{ORG_B}', phone='DUMMY-2' where patient_id='{PAT['A1']}';")
     assert scalar("a_pract", f"select org_id || '|' || phone from patient_identity where patient_id='{PAT['A1']}';") == f"{ORG_A}|DUMMY-2"
     assert scalar("a_entry", "select count(*) from patient_identity;") == "0"
+
+
+# ---- audit of identity details and medicines (008) ----------------------------------------------
+
+def test_identity_changes_are_audited_with_who_and_which_patient():
+    scalar("a_pract", f"update patient_identity set address='Dummy road 2' where patient_id='{PAT['A1']}';")
+    row = scalar("a_admin", f"select user_id || '|' || action from audit_log where table_name='patient_identity' "
+                            f"and row_id='{PAT['A1']}' order by id desc limit 1;")
+    assert row == f"{uid('a_pract')}|UPDATE"
+
+
+def test_medicine_list_changes_are_audited():
+    scalar("a_pract", f"insert into formulary(org_id, name) values ('{ORG_A}','Dummy audited medicine (test)');")
+    assert scalar("a_admin", f"select user_id || '|' || action from audit_log where table_name='formulary' order by id desc limit 1;") \
+        == f"{uid('a_pract')}|INSERT"
+    assert scalar("b_admin", "select count(*) from audit_log where table_name='formulary';") == "0"
