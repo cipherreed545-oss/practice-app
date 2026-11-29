@@ -15,6 +15,7 @@ import type { Storage } from './storage.ts';
 import type { IdentityProvider } from './idp.ts';
 import { peopleRoutes } from './routes/people.ts';
 import { formularyRoutes } from './routes/formulary.ts';
+import { identityRoutes } from './routes/identity.ts';
 
 export interface AppDeps {
   config: Config;
@@ -135,5 +136,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(scanRoutes, { storage: deps.storage });
   app.register(peopleRoutes, { idp: deps.idp });
   app.register(formularyRoutes);
+  app.register(identityRoutes);
   return app;
 }

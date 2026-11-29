@@ -20,7 +20,7 @@ export const patientParams = {
 
 export const patientSummary = {
   type: 'object',
-  required: ['id', 'code', 'createdAt', 'visitCount', 'lastVisitDate'],
+  required: ['id', 'code', 'createdAt', 'visitCount', 'lastVisitDate', 'hasIdentity'],
   additionalProperties: false,
   properties: {
     id: { type: 'string' },
@@ -28,6 +28,7 @@ export const patientSummary = {
     createdAt: { type: 'string', format: 'date-time' },
     visitCount: { type: 'integer' },
     lastVisitDate: { type: ['string', 'null'] },
+    hasIdentity: { type: ['boolean', 'null'] },
   },
 } as const;
 

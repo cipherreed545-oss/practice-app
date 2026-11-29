@@ -30,7 +30,7 @@ Done when: tests prove operators cannot verify; the review queue works.
 Prompt: "Add private scan upload to a private S3 bucket, with bucket policies and presigned URLs limiting access to the practice's own folder. Link scans to visits. Show the scan beside the form during historical entry, with zoom and rotate."
 Done when: practice A cannot open practice B's files (tested).
 
-## Phase 5: Admin
+## Phase 5: Admin (BUILT: see README; `e2e/admin.spec.ts` covers people, identity details and consent)
 Prompt: "Add practice admin screens: invite users and set roles, manage the formulary, capture patient consent status, and manage the patient identity details (readable only by practitioners and admins)."
 
 ## Phase 6: Security and compliance (use Opus 5.5)

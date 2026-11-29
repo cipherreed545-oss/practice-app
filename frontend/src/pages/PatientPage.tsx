@@ -7,6 +7,7 @@ import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.ts
 import type { NoticeState } from './VisitPage.tsx';
 import { ScanPages } from '../scans.tsx';
 import { ConsentSection } from '../ConsentSection.tsx';
+import { IdentitySection } from '../IdentitySection.tsx';
 
 /** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
 export function Notice({ state }: { state: unknown }) {
@@ -64,6 +65,8 @@ export function PatientPage() {
       <TimelineList orgId={practice.id} patientId={p.id} />
 
       <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={practice.role !== 'data_entry'} />
+
+      <IdentitySection orgId={practice.id} patientId={p.id} canSee={practice.role !== 'data_entry'} />
 
       <ConsentSection orgId={practice.id} patientId={p.id} canRecord={practice.role !== 'data_entry'} />
     </main>

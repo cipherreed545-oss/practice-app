@@ -47,7 +47,7 @@ Phase 3 (verification) is built. Its "Done when" is proven by a browser test: a 
 Phase 4 (scans) is built. Its "Done when" is proven by a browser test (`e2e/scans.spec.ts`): pages are uploaded, shown beside the form, linked to a visit and reviewed, and practice B gets "Not found" for practice A's image by any address.
 - Screens: "Scanned pages" on the patient page (upload many pages at once in name order, thumbnails, identity pages, rotate, withdraw); a page viewer beside the form during historical entry and review (zoom, fit to width, rotate, previous and next page, "This page belongs to this visit", page reference filled in from the linked pages).
 
-Phase 5 (admin) is in progress:
+Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.ts`): an admin adds a practitioner, who records a patient's identity details and consent; data entry sees the consent but never the name; the admin removes the practitioner, who is locked out at once; practice B sees none of it.
 - People (admins only): "People" page to add a person (email, display name, role), change roles and names, and remove people (they lose access at once; their names stay on history). At least one admin always remains. On this computer, invited people appear in the dummy-user sign-in list; in AWS, Cognito will email them a temporary password (Phase 7).
 
 | Endpoint | What it does |
@@ -66,7 +66,14 @@ Phase 5 (admin) is in progress:
 | `POST /api/practices/:orgId/formulary` | Add names: `{"names": ["...", "..."]}` (repeats are skipped) |
 | `PATCH /api/practices/:orgId/formulary` | Rename, retire or restore: `{"name", "newName"?, "active"?}` |
 
-Not built yet: patient identity details (the rest of Phase 5), admin screens (Phase 5), Cognito sign-in (Phase 7).
+- Identity details: name, phone and address on the patient page, and "Find by name" on the patients page, for practitioners and admins only. The patient list marks patients with no identity details yet. Data entry never receives these from any endpoint (tested across the whole API).
+
+| Endpoint | What it does |
+|---|---|
+| `GET` / `PUT /api/practices/:orgId/patients/:patientId/identity` | Read or save name, phone and address (practitioners and admins) |
+| `GET /api/practices/:orgId/identity-search?name=` | Find patients by any part of their name (practitioners and admins) |
+
+Not built yet: Phase 6 (security review, multi-factor sign-in, logging of record views), Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout

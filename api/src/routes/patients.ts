@@ -3,7 +3,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { ConsentRecord, PatientDetail, PatientList, PatientSummary } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
-import { inPractice } from '../practice.ts';
+import { inPractice, type PracticeContext } from '../practice.ts';
+import { IDENTITY_ROLES } from './identity.ts';
 import { consentRecord, patientParams, patientSummary, practiceParams } from './schemas.ts';
 
 // A code is letters and digits (with - _ /) and must contain at least one digit, so that a name
@@ -13,7 +14,8 @@ const CODE_HELP = "Use the patient's file code: letters and numbers, with at lea
 
 const SUMMARY_SQL = `
   select p.id, p.code, p.created_at as "createdAt",
-         count(v.id)::int as "visitCount", max(v.visit_date) as "lastVisitDate"
+         count(v.id)::int as "visitCount", max(v.visit_date) as "lastVisitDate",
+         exists (select 1 from patient_identity i where i.patient_id = p.id and i.org_id = p.org_id) as "hasIdentity"
     from patients p
     left join visits v on v.patient_id = p.id and v.org_id = p.org_id`;
 
@@ -23,6 +25,14 @@ export const CURRENT_CONSENTS_SQL = `
     from patient_consent_current
    where org_id = $1 and patient_id = $2
    order by purpose`;
+
+/**
+ * Data entry cannot read identity rows (the database hides them), so for them "has identity" would
+ * always look false. Show it only to people who can see identity details.
+ */
+function forRole<T extends { hasIdentity: boolean | null }>(ctx: PracticeContext, rows: T[]): T[] {
+  return (IDENTITY_ROLES as readonly string[]).includes(ctx.role) ? rows : rows.map((r) => ({ ...r, hasIdentity: null }));
+}
 
 export function normaliseCode(raw: string): string {
   return raw.trim().toUpperCase();
@@ -54,7 +64,8 @@ export async function patientRoutes(app: FastifyInstance) {
       },
     },
     (request) =>
-      inPractice(request, request.params.orgId, async ({ tx, orgId }): Promise<PatientList> => {
+      inPractice(request, request.params.orgId, async (ctx): Promise<PatientList> => {
+        const { tx, orgId } = ctx;
         const { code, after } = request.query;
         const limit = request.query.limit ?? 50;
         const r = await tx.query<PatientSummary>(
@@ -68,7 +79,7 @@ export async function patientRoutes(app: FastifyInstance) {
           [orgId, code ? normaliseCode(code) : null, after ?? null, limit + 1],
         );
         const more = r.rows.length > limit;
-        const patients = r.rows.slice(0, limit);
+        const patients = forRole(ctx, r.rows.slice(0, limit));
         return { patients, nextAfter: more ? patients[patients.length - 1]!.code : null };
       }),
   );
@@ -94,7 +105,7 @@ export async function patientRoutes(app: FastifyInstance) {
         try {
           const r = await tx.query<PatientSummary>(
             `insert into patients(org_id, code) values ($1, $2)
-             returning id, code, created_at as "createdAt", 0 as "visitCount", null::date as "lastVisitDate"`,
+             returning id, code, created_at as "createdAt", 0 as "visitCount", null::date as "lastVisitDate", false as "hasIdentity"`,
             [orgId, code],
           );
           return r.rows[0]!;
@@ -124,12 +135,13 @@ export async function patientRoutes(app: FastifyInstance) {
       },
     },
     (request) =>
-      inPractice(request, request.params.orgId, async ({ tx, orgId }): Promise<PatientDetail> => {
+      inPractice(request, request.params.orgId, async (ctx): Promise<PatientDetail> => {
+        const { tx, orgId } = ctx;
         const r = await tx.query<PatientSummary>(`${SUMMARY_SQL} where p.org_id = $1 and p.id = $2 group by p.id`, [
           orgId,
           request.params.patientId,
         ]);
-        const patient = r.rows[0];
+        const patient = forRole(ctx, r.rows)[0];
         if (!patient) throw notFound();
         const consents = await tx.query<ConsentRecord>(CURRENT_CONSENTS_SQL, [orgId, patient.id]);
         return { ...patient, consents: consents.rows };

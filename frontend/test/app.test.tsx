@@ -5,7 +5,7 @@ import type { PatientList } from '@practice/shared';
 import { A, B, fakeApi, meA, renderAt, signedIn } from './helpers.tsx';
 
 const list = (codes: string[], nextAfter: string | null = null): PatientList => ({
-  patients: codes.map((code, i) => ({ id: `a2000000-0000-0000-0000-00000000000${i}`, code, createdAt: '2026-01-05T10:00:00Z', visitCount: i, lastVisitDate: i ? '2025-12-31' : null })),
+  patients: codes.map((code, i) => ({ id: `a2000000-0000-0000-0000-00000000000${i}`, code, createdAt: '2026-01-05T10:00:00Z', visitCount: i, lastVisitDate: i ? '2025-12-31' : null, hasIdentity: null })),
   nextAfter,
 });
 

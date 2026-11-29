@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { PatientList, PatientSummary } from '@practice/shared';
+import { useQuery } from '@tanstack/react-query';
+import type { IdentitySearchResult, PatientList, PatientSummary } from '@practice/shared';
 import { api } from '../api.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 
@@ -10,10 +11,44 @@ export function PatientsPage() {
   if (loading) return <p>Loading…</p>;
   if (error) return <ErrorMessage error={error} />;
   if (!practice) return <NotFound />;
-  return <PatientsList orgId={practice.id} />;
+  return <PatientsList orgId={practice.id} canSeeIdentity={practice.role !== 'data_entry'} />;
 }
 
-function PatientsList({ orgId }: { orgId: string }) {
+/** Practitioners and admins only: find a patient by any part of their name. */
+function FindByName({ orgId }: { orgId: string }) {
+  const [name, setName] = useState('');
+  // Search when typing pauses, not on every letter (each search is a look-up of identity details).
+  const [term, setTerm] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(name.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [name]);
+  const results = useQuery({
+    queryKey: ['identity-search', orgId, term],
+    queryFn: () => api<{ results: IdentitySearchResult[] }>(`/api/practices/${orgId}/identity-search?name=${encodeURIComponent(term)}`),
+    enabled: term.length >= 2,
+    select: (r) => r.results,
+  });
+  return (
+    <section className="card" aria-label="Find by name">
+        <h2>Find by name</h2>
+        <label className="field">
+          <span>Patient's name (practitioners and admins only)</span>
+          <input type="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="At least two letters" autoComplete="off" />
+        </label>
+        {term.length >= 2 && (results.isPending ? <p>Searching…</p> : results.isError ? <ErrorMessage error={results.error} /> :
+          results.data.length === 0 ? <p>No patient with that name.</p> : (
+            <ul>
+              {results.data.map((r) => (
+                <li key={r.patientId}><Link to={`/practices/${orgId}/patients/${r.patientId}`}>{r.fullName}</Link> <span className="muted">({r.code})</span></li>
+              ))}
+            </ul>
+          ))}
+    </section>
+  );
+}
+
+function PatientsList({ orgId, canSeeIdentity }: { orgId: string; canSeeIdentity: boolean }) {
   const [search, setSearch] = useState('');
   const code = search.trim();
   const list = useInfiniteQuery({
@@ -32,6 +67,7 @@ function PatientsList({ orgId }: { orgId: string }) {
   return (
     <main>
       <h1>Patients</h1>
+      {canSeeIdentity && <FindByName orgId={orgId} />}
       <AddPatient orgId={orgId} />
       <label className="field">
         <span>Find by code</span>
@@ -51,6 +87,7 @@ function PatientsList({ orgId }: { orgId: string }) {
               <th>Visits</th>
               <th>Last visit</th>
               <th>Added</th>
+              {canSeeIdentity && <th>Identity details</th>}
             </tr>
           </thead>
           <tbody>
@@ -62,6 +99,7 @@ function PatientsList({ orgId }: { orgId: string }) {
                 <td>{p.visitCount}</td>
                 <td>{formatDate(p.lastVisitDate)}</td>
                 <td>{formatDate(p.createdAt)}</td>
+                {canSeeIdentity && <td>{p.hasIdentity ? 'Recorded' : <span className="note">No identity details yet</span>}</td>}
               </tr>
             ))}
           </tbody>
