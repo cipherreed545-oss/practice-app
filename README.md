@@ -22,13 +22,21 @@ Phase 2 (core app) is built. Its "Done when" is proven by a browser test (`make 
 | `POST /api/practices/:orgId/patients/:patientId/visits` | Add a new or historical visit. Saved as a draft; form data checked against its form version |
 | `GET /api/practices/:orgId/visits/:visitId` | One visit, with a `version` to send back when editing |
 | `PATCH /api/practices/:orgId/visits/:visitId` | Edit a visit. Refused if someone else saved it in between, or if data entry edits a verified visit |
-| `GET /api/practices/:orgId/patients/:patientId/timeline` | The patient's visits oldest first, with days between visits, complaints and medicines |
+| `GET /api/practices/:orgId/patients/:patientId/timeline` | The patient's visits oldest first, with days between visits, complaints, medicines, verification and any send-back note |
+| `GET /api/practices/:orgId/review-queue` | Drafts waiting for review, by patient, oldest first (practitioners and admins) |
+| `POST /api/practices/:orgId/visits/:visitId/verify` | Verify, sending the `version` read (practitioners only) |
+| `POST /api/practices/:orgId/visits/:visitId/send-back` | Keep a draft and send it back with a note (practitioners only) |
+| `GET /api/practices/:orgId/staff` | Display names of the people in the practice |
+
+Editing a verified visit returns it to draft (the database does this) and the reply warns about it. Practitioners can send `"verify": true` with an edit to save and verify in one step.
 
 Saving a visit can return `warnings` (for example a follow-up dated before the first visit). They never block the save.
 
 - Web app (Vite, React, TypeScript): sign-in, choose practice, patients list with search and "Add patient", patient page with timeline and consent status, and the visit form built from the config (English and Marathi labels, first-visit sections hidden on follow-ups, "Add old visit from paper" with original text and page reference, "Copy from previous visit", warnings and field errors in plain words).
 
-Not built yet: verification (Phase 3), scans (Phase 4), admin screens (Phase 5), Cognito sign-in (Phase 7).
+Phase 3 (verification) is in progress: the database rules and the API are built; the screens are next.
+
+Not built yet: verification screens, scans (Phase 4), admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout

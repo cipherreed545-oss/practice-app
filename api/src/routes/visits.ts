@@ -6,9 +6,10 @@
 // - The visit's date, type and patient code live in their own columns; the API copies them into the
 //   form data and refuses a save where the two disagree.
 // - Edits must send back the `version` they read. If someone else saved in between, the edit is refused.
-// - Nothing can be verified or deleted here. Verification is Phase 3.
+// - Nothing can be deleted. Verifying is a separate step (routes/review.ts), or "save and verify"
+//   here for practitioners. The database returns any changed visit to draft (migration 004).
 import type { FastifyInstance } from 'fastify';
-import type { NewVisit, SavedVisit, Timeline, TimelineEntry, Visit, VisitData, VisitEdit, VisitType } from '@practice/shared';
+import type { NewVisit, SavedVisit, SentBack, Timeline, TimelineEntry, Visit, VisitData, VisitEdit, VisitReview, VisitType } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
 import { inPractice, type PracticeContext } from '../practice.ts';
 import { checkVisitData } from '../visitSchema.ts';
@@ -25,7 +26,7 @@ const VISIT_COLUMNS = `
   v.id, v.patient_id as "patientId", p.code as "patientCode", v.visit_date as "visitDate",
   v.visit_type as "visitType", v.entry_mode as "entryMode", v.status, v.schema_version as "schemaVersion",
   v.data, v.source_text as "sourceText", v.source_page_ref as "sourcePageRef", v.data_origin as "dataOrigin",
-  v.entered_by as "enteredBy", v.verified_by as "verifiedBy", v.created_at as "createdAt",
+  v.entered_by as "enteredBy", v.verified_by as "verifiedBy", v.verified_at as "verifiedAt", v.created_at as "createdAt",
   v.updated_at::text as "version"`;
 const FROM_VISITS = 'from visits v join patients p on p.id = v.patient_id and p.org_id = v.org_id';
 
@@ -37,11 +38,11 @@ const formData = { type: 'object' } as const;
 const sourceText = { type: ['string', 'null'], maxLength: 20000 } as const;
 const sourcePageRef = { type: ['string', 'null'], maxLength: 100 } as const;
 
-const visitResponse = {
+export const visitResponse = {
   type: 'object',
   additionalProperties: false,
   required: ['id', 'patientId', 'patientCode', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'data',
-    'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'createdAt', 'version'],
+    'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'verifiedAt', 'createdAt', 'version', 'reviews'],
   properties: {
     id: { type: 'string' }, patientId: { type: 'string' }, patientCode: { type: 'string' },
     visitDate: { type: 'string' }, visitType: { type: 'string' }, entryMode: { type: 'string' },
@@ -49,8 +50,23 @@ const visitResponse = {
     data: { type: 'object', additionalProperties: true },
     sourceText: { type: ['string', 'null'] }, sourcePageRef: { type: ['string', 'null'] },
     dataOrigin: { type: 'string' }, enteredBy: { type: ['string', 'null'] }, verifiedBy: { type: ['string', 'null'] },
+    verifiedAt: { type: ['string', 'null'], format: 'date-time' },
     createdAt: { type: 'string', format: 'date-time' }, version: { type: 'string' },
+    reviews: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['action', 'note', 'byUser', 'at'],
+        properties: { action: { type: 'string' }, note: { type: ['string', 'null'] }, byUser: { type: ['string', 'null'] }, at: { type: 'string', format: 'date-time' } },
+      },
+    },
   },
+} as const;
+
+export const sentBackSchema = {
+  type: ['object', 'null'],
+  additionalProperties: false,
+  required: ['note', 'byUser', 'at', 'changedSince'],
+  properties: { note: { type: 'string' }, byUser: { type: ['string', 'null'] }, at: { type: 'string', format: 'date-time' }, changedSince: { type: 'boolean' } },
 } as const;
 
 const savedResponse = {
@@ -76,11 +92,12 @@ const timelineResponse = {
         type: 'object',
         additionalProperties: false,
         required: ['id', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'enteredBy', 'verifiedBy',
-          'daysSincePrevious', 'complaints', 'medicines'],
+          'verifiedAt', 'sentBack', 'daysSincePrevious', 'complaints', 'medicines'],
         properties: {
           id: { type: 'string' }, visitDate: { type: 'string' }, visitType: { type: 'string' },
           entryMode: { type: 'string' }, status: { type: 'string' }, schemaVersion: { type: 'string' },
           enteredBy: { type: ['string', 'null'] }, verifiedBy: { type: ['string', 'null'] },
+          verifiedAt: { type: ['string', 'null'], format: 'date-time' }, sentBack: sentBackSchema,
           daysSincePrevious: { type: ['integer', 'null'] }, complaints: strings, medicines: strings,
         },
       },
@@ -141,11 +158,31 @@ async function warningsFor(ctx: PracticeContext, patientId: string, visitId: str
   return warnings;
 }
 
-async function loadVisit(ctx: PracticeContext, visitId: string): Promise<Visit> {
-  const r = await ctx.tx.query<Visit>(`select ${VISIT_COLUMNS} ${FROM_VISITS} where v.id = $1 and v.org_id = $2`, [visitId, ctx.orgId]);
+const REVIEW_COLUMNS = `action, note, by_user as "byUser", at`;
+
+export async function loadVisit(ctx: PracticeContext, visitId: string): Promise<Visit> {
+  const r = await ctx.tx.query<Omit<Visit, 'reviews'>>(`select ${VISIT_COLUMNS} ${FROM_VISITS} where v.id = $1 and v.org_id = $2`, [visitId, ctx.orgId]);
   const visit = r.rows[0];
   if (!visit) throw notFound();
-  return visit;
+  const reviews = await ctx.tx.query<VisitReview>(
+    `select ${REVIEW_COLUMNS} from visit_reviews where org_id = $1 and visit_id = $2 order by seq`, [ctx.orgId, visitId]);
+  return { ...visit, reviews: reviews.rows };
+}
+
+export type LatestReview = VisitReview & { visitId: string; changedSince: boolean };
+
+/** The latest review of each visit, and whether the visit changed after it. */
+export const LATEST_REVIEWS_SQL = `
+  select distinct on (r.visit_id) r.visit_id as "visitId", r.action, r.note, r.by_user as "byUser", r.at,
+         v.updated_at > r.at as "changedSince"
+    from visit_reviews r join visits v on v.id = r.visit_id and v.org_id = r.org_id
+   where r.org_id = $1 and r.visit_id = any($2::uuid[])
+   order by r.visit_id, r.seq desc`;
+
+/** The practitioner's note, when the latest review of a draft sent it back. */
+export function sentBackFrom(latest: LatestReview | undefined, status: string): SentBack | null {
+  if (!latest || latest.action !== 'sent_back' || status !== 'draft' || latest.note === null) return null;
+  return { note: latest.note, byUser: latest.byUser, at: latest.at, changedSince: latest.changedSince };
 }
 
 function daysBetween(a: string, b: string): number {
@@ -224,7 +261,10 @@ export async function visitRoutes(app: FastifyInstance) {
           additionalProperties: false,
           required: ['version'],
           minProperties: 2,
-          properties: { version: { type: 'string', minLength: 1, maxLength: 64 }, visitDate, visitType, data: formData, sourceText, sourcePageRef },
+          properties: {
+            version: { type: 'string', minLength: 1, maxLength: 64 }, visitDate, visitType, data: formData, sourceText, sourcePageRef,
+            verify: { type: 'boolean' },
+          },
         },
         response: { 200: savedResponse },
       },
@@ -236,6 +276,7 @@ export async function visitRoutes(app: FastifyInstance) {
         if (current.status === 'verified' && ctx.role === 'data_entry') {
           throw new HttpError(403, 'This visit has been verified. Only a practitioner or admin can change it.');
         }
+        if (body.verify && ctx.role !== 'practitioner') throw new HttpError(403, 'Only a practitioner can verify a visit.');
         if (body.version !== current.version) {
           throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
         }
@@ -258,8 +299,16 @@ export async function visitRoutes(app: FastifyInstance) {
             current.version],
         );
         if (r.rowCount !== 1) throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
+        // The database has returned a changed visit to draft. Verifying is a separate step, in the same transaction.
+        if (body.verify) {
+          await ctx.tx.query("update visits set status = 'verified' where id = $1 and org_id = $2 and status = 'draft'", [current.id, ctx.orgId]);
+        }
         const warnings = await warningsFor(ctx, current.patientId, current.id, date, type);
-        return { visit: await loadVisit(ctx, current.id), warnings };
+        const visit = await loadVisit(ctx, current.id);
+        if (current.status === 'verified' && visit.status === 'draft') {
+          warnings.unshift('This visit went back to draft and needs verifying again.');
+        }
+        return { visit, warnings };
       }),
   );
 
@@ -276,11 +325,14 @@ export async function visitRoutes(app: FastifyInstance) {
             order by v.visit_date, v.created_at, v.id`,
           [ctx.orgId, patientId],
         );
+        const latest = await ctx.tx.query<LatestReview>(LATEST_REVIEWS_SQL, [ctx.orgId, r.rows.map((v) => v.id)]);
+        const latestByVisit = new Map(latest.rows.map((x) => [x.visitId, x]));
         let previous: string | null = null;
         const visits: TimelineEntry[] = r.rows.map((v) => {
           const entry: TimelineEntry = {
             id: v.id, visitDate: v.visitDate, visitType: v.visitType, entryMode: v.entryMode, status: v.status,
-            schemaVersion: v.schemaVersion, enteredBy: v.enteredBy, verifiedBy: v.verifiedBy,
+            schemaVersion: v.schemaVersion, enteredBy: v.enteredBy, verifiedBy: v.verifiedBy, verifiedAt: v.verifiedAt,
+            sentBack: sentBackFrom(latestByVisit.get(v.id), v.status),
             daysSincePrevious: previous === null ? null : daysBetween(previous, v.visitDate),
             complaints: texts(v.data, 'complaints', 'complaint'),
             medicines: texts(v.data, 'prescription', 'medicine'),

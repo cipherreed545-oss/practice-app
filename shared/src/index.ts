@@ -79,9 +79,29 @@ export interface Visit {
   dataOrigin: string;
   enteredBy: string | null;
   verifiedBy: string | null;
+  verifiedAt: string | null;
   createdAt: string;
   /** Send back unchanged when editing; if someone else saved in between, the edit is refused. */
   version: string;
+  /** Verifications, returns to draft and send-backs, oldest first. Never changed. */
+  reviews: VisitReview[];
+}
+
+export type ReviewAction = 'verified' | 'reopened' | 'sent_back';
+
+export interface VisitReview {
+  action: ReviewAction;
+  note: string | null;
+  byUser: string | null;
+  at: string;
+}
+
+export interface SentBack {
+  note: string;
+  byUser: string | null;
+  at: string;
+  /** The visit was changed after it was sent back. */
+  changedSince: boolean;
 }
 
 export interface NewVisit {
@@ -101,6 +121,8 @@ export interface VisitEdit {
   data?: VisitData;
   sourceText?: string | null;
   sourcePageRef?: string | null;
+  /** Practitioners only: save the changes and verify the result, in one step. */
+  verify?: boolean;
 }
 
 export interface SavedVisit {
@@ -118,6 +140,9 @@ export interface TimelineEntry {
   schemaVersion: string;
   enteredBy: string | null;
   verifiedBy: string | null;
+  verifiedAt: string | null;
+  /** The practitioner's note, when the latest review sent this draft back. */
+  sentBack: SentBack | null;
   /** Days since the previous visit in date order; null for the earliest. */
   daysSincePrevious: number | null;
   complaints: string[];
@@ -128,6 +153,36 @@ export interface Timeline {
   patient: { id: string; code: string };
   /** Oldest first, whatever order they were entered in. */
   visits: TimelineEntry[];
+}
+
+export interface QueueEntry {
+  id: string;
+  patientId: string;
+  patientCode: string;
+  visitDate: string;
+  visitType: VisitType;
+  entryMode: EntryMode;
+  enteredBy: string | null;
+  createdAt: string;
+  sentBack: SentBack | null;
+}
+
+export interface ReviewQueue {
+  /** All drafts waiting in this practice. */
+  waiting: number;
+  /** Grouped by patient code, each patient's visits oldest first. */
+  visits: QueueEntry[];
+  /** Pass as `offset` for the next page; null when there are no more. */
+  nextOffset: number | null;
+}
+
+export interface StaffMember {
+  userId: string;
+  displayName: string;
+}
+
+export interface StaffList {
+  staff: StaffMember[];
 }
 
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';
