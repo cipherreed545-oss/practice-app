@@ -3,6 +3,7 @@ import { buildApp } from './app.ts';
 import { cognitoVerifier, createDevAuth } from './auth.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import { createDb, createPool } from './db.ts';
+import { s3Storage } from './storage.ts';
 
 let config;
 try {
@@ -16,13 +17,14 @@ try {
 }
 
 const db = createDb(createPool(config.db));
+const storage = s3Storage(config.storage);
 let app;
 if (config.authMode === 'dev') {
   const dev = await createDevAuth();
-  app = buildApp({ config, db, verifier: dev.verifier, devSign: dev.sign });
+  app = buildApp({ config, db, storage, verifier: dev.verifier, devSign: dev.sign });
   app.log.warn('Development login is on. Dummy data only.');
 } else {
-  app = buildApp({ config, db, verifier: cognitoVerifier(config.cognito!) });
+  app = buildApp({ config, db, storage, verifier: cognitoVerifier(config.cognito!) });
 }
 app.addHook('onClose', () => db.close());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

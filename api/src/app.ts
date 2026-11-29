@@ -10,11 +10,14 @@ import { patientRoutes } from './routes/patients.ts';
 import { consentRoutes } from './routes/consents.ts';
 import { visitRoutes } from './routes/visits.ts';
 import { reviewRoutes } from './routes/review.ts';
+import { scanRoutes } from './routes/scans.ts';
+import type { Storage } from './storage.ts';
 
 export interface AppDeps {
   config: Config;
   db: Db;
   verifier: TokenVerifier;
+  storage: Storage;
   /** Present only in development mode: signs a token for a dummy user. */
   devSign?: (userId: string) => Promise<string>;
   /** Logger settings; false turns logging off (tests). */
@@ -87,6 +90,17 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     if (err instanceof HttpError) {
       return reply.code(err.statusCode).send(err.details ? { error: err.message, details: err.details } : { error: err.message });
     }
+    if ((err as { code?: unknown }).code === 'P0001') {
+      // A rule in the database refused the change (raise exception in a trigger). Those messages
+      // are fixed, plain-English sentences written in the migrations, with no record data in them.
+      return reply.code(400).send({ error: err.message });
+    }
+    if ((err as { code?: unknown }).code === '23505') {
+      return reply.code(409).send({ error: 'This already exists.' });
+    }
+    if (err.statusCode === 413) {
+      return reply.code(413).send({ error: 'The file is too large.' });
+    }
     if ((err as { code?: unknown }).code === '42501') {
       // The database refused (row-level security or a missing privilege). Routes check roles first,
       // so this is a safety net; log it because it may mean a route forgot a check.
@@ -112,5 +126,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(consentRoutes);
   app.register(visitRoutes);
   app.register(reviewRoutes);
+  app.register(scanRoutes, { storage: deps.storage });
   return app;
 }

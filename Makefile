@@ -1,4 +1,4 @@
-.PHONY: build check test e2e db-start db-stop migrate dev-db api web release-form node-version
+.PHONY: build check test e2e db-start db-stop storage-start storage-stop migrate dev-db api web release-form node-version
 
 # Use the project virtual environment (.venv) when it exists, otherwise the system python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),$(abspath .venv/bin/python),python3)
@@ -25,6 +25,12 @@ db-start:
 
 db-stop:
 	bash scripts/pg_local.sh stop
+
+storage-start:    ## local scan storage (SeaweedFS, S3 interface) on 127.0.0.1:18333
+	bash scripts/storage_local.sh start
+
+storage-stop:
+	bash scripts/storage_local.sh stop
 
 migrate:          ## apply migrations as the migration role; set PGHOST, PGDATABASE, PGUSER first
 	$(PYTHON) scripts/migrate.py

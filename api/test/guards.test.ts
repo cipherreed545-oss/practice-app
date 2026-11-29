@@ -23,6 +23,13 @@ describe('source code', () => {
     }
   });
 
+  it('only storage.ts talks to file storage', () => {
+    for (const { file, text } of sources()) {
+      if (file === 'storage.ts') continue;
+      expect(text, file).not.toMatch(/@aws-sdk/);
+    }
+  });
+
   it('only config.ts and server.ts read environment variables', () => {
     for (const { file, text } of sources()) {
       if (file === 'config.ts' || file === 'server.ts') continue;

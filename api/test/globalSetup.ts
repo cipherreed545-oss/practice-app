@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { localStorage } from './storageEnv.ts';
 
 export const TEST_DB = 'practice_api_test';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -42,5 +43,6 @@ export function createTestDatabase(DBNAME: string) {
 }
 
 export default function setup() {
+  localStorage();   // fails early with a clear message if local scan storage is not set up
   createTestDatabase(TEST_DB);
 }
