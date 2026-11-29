@@ -33,6 +33,7 @@ A non-developer founder who is new to AWS and wants plain-language explanations,
 Claude plan prices and limits, Bedrock model ids and availability in the account, AWS costs, entity registration steps and timelines, and every clinical option list in `config/form_config.json` (drafted from a few sample pages, needs practitioner review), and every Marathi label in it (drafted by Claude in Phase 1b, needs practitioner review before `make release-form`).
 
 ## Open items waiting on the founder
+(See also `docs/security/dpdp-checklist.md` section 10 for the full list of legal decisions, and `docs/security/review.md` for security items open before real data.)
 1. The practitioner's medicine list (formulary), even as a photo of the dispensary price list.
 2. Practitioner review of the form option lists and the shorthand glossary.
 3. Company registration, domain, business email, AWS accounts.
@@ -94,3 +95,4 @@ Adding people uses a local stand-in for Cognito until Phase 7. Practices themsel
 - 2026-11-30: `make check` now also runs `scripts/scan_secrets.py` (tracked files only: AWS keys, private keys, passwords in database addresses, local storage keys, password values, forbidden files such as `.env`) and `npm audit --audit-level=high` (needs the internet).
 - 2026-11-30: Phase 6 review fixes. Migration 008 audits changes to identity details (row id = patient id) and to the medicine list, which `audit()` had missed because those tables have no `id` column. Image decoding now runs at most two at a time per API process (a very large photo can take about 300 MB while being checked and re-saved).
 - 2026-11-30: A browser test failed once in five runs during the review and could not be reproduced; its details were overwritten. Watch for it; if it recurs, keep the Playwright trace (`e2e/test-results/`).
+- 2026-11-30: Phase 6 documents written in `docs/security/`. The review lists 24 findings: 6 high (2 fixed; open: MFA setting, names in free text, backups, independent review and penetration test), 12 medium, 6 low. Items to do before real data are listed at the end of `review.md`. Not previously noted elsewhere: the database connection needs TLS in Phase 7 (F14); five owner-only policies should name the owner role before any new database role exists (F16); removing a person must also disable their Cognito account (F17); the API needs `trustProxy` behind the load balancer (F21).
