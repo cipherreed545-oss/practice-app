@@ -12,9 +12,11 @@ release-form:     ## freeze the current form version (only once practitioners ha
 node-version:     ## the TypeScript code needs Node 24 or newer (see .nvmrc)
 	@node scripts/check_node.mjs
 
-check: node-version   ## fail if generated files are stale, and type-check the TypeScript (used in CI)
+check: node-version   ## stale generated files, TypeScript types, secrets in Git, known-vulnerable packages
 	$(PYTHON) scripts/build.py --check
 	npm run typecheck
+	$(PYTHON) scripts/scan_secrets.py
+	npm audit --audit-level=high
 
 test: node-version    ## needs a running PostgreSQL and PG* variables (see README)
 	$(PYTHON) -m pytest -q

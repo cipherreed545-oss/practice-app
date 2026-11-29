@@ -80,7 +80,9 @@ Phase 6 (security) is in progress:
 |---|---|
 | `GET /api/practices/:orgId/access-log?userId=&patientId=&before=&limit=` | Views of records, newest first (admins only) |
 
-Not built yet: the rest of Phase 6 (security headers, automatic sign-out, request limits, package and secret checks, multi-factor sign-in, the security documents), Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
+- Hardening: every API reply is marked "never cache" and carries protective headers; a per-person limit of 600 requests a minute; automatic sign-out after 15 minutes without activity (warning a minute before); the web app's headers and content security policy in `frontend/security-headers.ts` (sent by `vite preview` now, by CloudFront in Phase 7); in AWS the API refuses to start unless Cognito requires multi-factor sign-in for everyone. `make check` also scans tracked files for secrets and audits packages for known vulnerabilities.
+
+Not built yet: the Phase 6 security documents, Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout

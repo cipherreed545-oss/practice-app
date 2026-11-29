@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
-  AdminCreateUserCommand, AdminGetUserCommand, CognitoIdentityProviderClient, UsernameExistsException,
+  AdminCreateUserCommand, AdminGetUserCommand, CognitoIdentityProviderClient, DescribeUserPoolCommand, UsernameExistsException,
 } from '@aws-sdk/client-cognito-identity-provider';
 import type { CognitoSettings } from './config.ts';
 
@@ -59,4 +59,26 @@ export function cognitoIdentityProvider(c: CognitoSettings): IdentityProvider {
       return sub;
     },
   };
+}
+
+export class MfaNotRequired extends Error {}
+
+/**
+ * Multi-factor sign-in is required for everyone (decision 2026-11-30). Cognito's access tokens do
+ * not say whether a second factor was used, so the API cannot check it per request; instead the API
+ * refuses to start unless the user pool itself requires it ("MFA: required"), which makes Cognito
+ * ask for the second factor at every sign-in. Phase 7's infrastructure code sets that.
+ */
+export async function assertMfaRequired(
+  c: CognitoSettings,
+  describe: (poolId: string) => Promise<{ MfaConfiguration?: string }> = async (poolId) => {
+    const client = new CognitoIdentityProviderClient({ region: c.region });
+    const res = await client.send(new DescribeUserPoolCommand({ UserPoolId: poolId }));
+    return res.UserPool ?? {};
+  },
+): Promise<void> {
+  const pool = await describe(c.userPoolId);
+  if (pool.MfaConfiguration !== 'ON') {
+    throw new MfaNotRequired(`Cognito user pool ${c.userPoolId} must require multi-factor sign-in (MFA "ON"); it is "${pool.MfaConfiguration ?? 'unknown'}".`);
+  }
 }

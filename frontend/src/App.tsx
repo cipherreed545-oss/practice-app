@@ -12,6 +12,7 @@ import { PeoplePage } from './pages/PeoplePage.tsx';
 import { MedicinesPage } from './pages/MedicinesPage.tsx';
 import { AccessLogPage } from './pages/AccessLogPage.tsx';
 import { NotFound } from './ui.tsx';
+import { useIdleSignOut } from './idle.ts';
 
 export function App() {
   return (
@@ -37,9 +38,22 @@ function SignedIn({ children }: { children: ReactNode }) {
   if (!token) return <Navigate to="/sign-in" replace />;
   return (
     <>
+      <IdleGuard />
       <Header />
       {children}
     </>
+  );
+}
+
+/** Signs out after 15 minutes without activity, with a warning a minute before. */
+function IdleGuard() {
+  const { warning, stay } = useIdleSignOut(() => signOut('idle'));   // the sign-in page says why
+  if (!warning) return null;
+  return (
+    <div className="idle-warning" role="alertdialog" aria-label="You will be signed out soon">
+      <p>You will be signed out in one minute because nothing has happened for a while.</p>
+      <button type="button" className="primary" onClick={stay}>Stay signed in</button>
+    </div>
   );
 }
 

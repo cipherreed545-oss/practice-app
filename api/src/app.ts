@@ -14,6 +14,7 @@ import { scanRoutes } from './routes/scans.ts';
 import type { Storage } from './storage.ts';
 import type { IdentityProvider } from './idp.ts';
 import { peopleRoutes } from './routes/people.ts';
+import { createRateLimiter, securityHeaders, type RateLimit } from './hardening.ts';
 import { formularyRoutes } from './routes/formulary.ts';
 import { identityRoutes } from './routes/identity.ts';
 import { accessLogRoutes } from './routes/accessLog.ts';
@@ -28,6 +29,8 @@ export interface AppDeps {
   devAccounts?: () => { id: string; email: string }[];
   /** Present only in development mode: signs a token for a dummy user. */
   devSign?: (userId: string) => Promise<string>;
+  /** Requests per person; defaults to 600 a minute. */
+  rateLimit?: RateLimit;
   /** Logger settings; false turns logging off (tests). */
   logger?: FastifyLoggerOptions | false;
 }
@@ -69,6 +72,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     ajv: { customOptions: { removeAdditional: false } },
   });
 
+  securityHeaders(app, { https: !['local', 'test'].includes(deps.config.appEnv) });
+  const checkRate = createRateLimiter(deps.rateLimit ?? { max: 600, windowMs: 60_000 });
+
   app.decorateRequest('userId', '');
   app.decorateRequest('tx', function (this: FastifyRequest) {
     throw new Error('not signed in');
@@ -81,6 +87,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const match = /^Bearer ([A-Za-z0-9._~+/=-]+)$/.exec(header);
     if (!match?.[1]) throw new AuthError('No token');
     const userId = await deps.verifier.verify(match[1]);
+    checkRate(userId);
     request.userId = userId;
     request.tx = (work) =>
       deps.db.withUser(userId, async (tx) => {

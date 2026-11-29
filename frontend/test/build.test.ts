@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEV_USERS } from '@practice/shared';
+import { CONTENT_SECURITY_POLICY, WEB_SECURITY_HEADERS } from '../security-headers.ts';
 
 const FRONTEND = fileURLToPath(new URL('..', import.meta.url));
 const out = mkdtempSync(join(tmpdir(), 'practice-web-build-'));
@@ -34,6 +35,26 @@ describe('production build', () => {
     expect(bundle).not.toContain('Choose a dummy user');
     expect(bundle).not.toContain('/api/dev/login');
     for (const u of DEV_USERS) expect(bundle, u.key).not.toContain(u.id);
+  });
+
+  it('has nothing the content security policy would block', () => {
+    const html = readFileSync(join(out, 'index.html'), 'utf8');
+    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const [, attrs, body] of scripts) {
+      expect(attrs, 'every script comes from a file on this site').toMatch(/\bsrc="\/[^"]+"/);
+      expect(body!.trim(), 'no inline script').toBe('');
+    }
+    expect(html).not.toMatch(/<style\b/);
+    expect(html).not.toMatch(/\son[a-z]+="/);
+    expect(html).not.toMatch(/\sstyle="/);
+  });
+
+  it('has a content security policy that allows only this site', () => {
+    expect(CONTENT_SECURITY_POLICY).toContain("script-src 'self'");
+    expect(CONTENT_SECURITY_POLICY).toContain("frame-ancestors 'none'");
+    expect(CONTENT_SECURITY_POLICY).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
+    expect(WEB_SECURITY_HEADERS['X-Frame-Options']).toBe('DENY');
   });
 
   it('has no database or AWS settings', () => {
