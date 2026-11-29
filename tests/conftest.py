@@ -89,7 +89,7 @@ def db():
             ("A2_ver", "A2", ORG_A, "verified"), ("B_draft", "B1", ORG_B, "draft"), ("B_ver", "B1", ORG_B, "verified")]
     for k, p, o, st in rows:
         seed.append(f"insert into visits(id,org_id,patient_id,visit_date,visit_type,status,schema_version,data) "
-                    f"values ('{VIS[k]}','{o}','{PAT[p]}','2024-01-01','First visit','{st}','1.0','{{}}');")
+                    f"values ('{VIS[k]}','{o}','{PAT[p]}','2024-01-01','first_visit','{st}','1.0','{{}}');")
     pc = "insert into patient_consents(org_id,patient_id,purpose,status,given_by,notice_version,recorded_at) values "
     seed.append(pc + f"('{ORG_A}','{PAT['A1']}','ai_model_training','given','patient','n1','2024-01-01'),"
                 f"('{ORG_A}','{PAT['A2']}','ai_model_training','given','patient','n1','2024-01-01'),"

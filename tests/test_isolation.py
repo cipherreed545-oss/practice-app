@@ -80,12 +80,12 @@ def test_cannot_insert_patient_into_another_practice():
 
 def test_cannot_insert_visit_into_another_practice():
     must_fail("a_pract", f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data) "
-              f"values ('{ORG_B}','{PAT['B1']}','2024-01-01','First visit','1.0','{{}}');", "row-level security")
+              f"values ('{ORG_B}','{PAT['B1']}','2024-01-01','first_visit','1.0','{{}}');", "row-level security")
 
 
 def test_cannot_attach_own_visit_to_another_practices_patient():
     must_fail("a_pract", f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data) "
-              f"values ('{ORG_A}','{PAT['B1']}','2024-01-01','First visit','1.0','{{}}');", "foreign key")
+              f"values ('{ORG_A}','{PAT['B1']}','2024-01-01','first_visit','1.0','{{}}');", "foreign key")
 
 
 def test_cannot_update_another_practices_rows():
@@ -148,7 +148,7 @@ def test_cannot_touch_migration_bookkeeping():
 def test_data_entry_can_add_visit_but_it_is_always_a_draft_with_true_author():
     vid = scalar("a_entry",
                  f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data,status,entered_by) "
-                 f"values ('{ORG_A}','{PAT['A1']}','2024-02-02','Follow-up','1.0','{{}}','verified','{USERS['a_pract'][0]}') "
+                 f"values ('{ORG_A}','{PAT['A1']}','2024-02-02','follow_up','1.0','{{}}','verified','{USERS['a_pract'][0]}') "
                  f"returning id;")
     assert scalar("a_pract", f"select status || '/' || entered_by from visits where id='{vid}';") \
         == f"draft/{USERS['a_entry'][0]}"
@@ -173,7 +173,7 @@ def test_admin_cannot_verify_only_practitioners_can():
 def test_practitioner_can_verify_and_is_recorded():
     # use a fresh draft so other tests are unaffected
     vid = scalar("a_entry", f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data) "
-                 f"values ('{ORG_A}','{PAT['A2']}','2024-06-06','First visit','1.0','{{}}') returning id;")
+                 f"values ('{ORG_A}','{PAT['A2']}','2024-06-06','first_visit','1.0','{{}}') returning id;")
     scalar("a_pract", f"update visits set status='verified' where id='{vid}';")
     assert scalar("a_pract", f"select status || '/' || verified_by from visits where id='{vid}';") \
         == f"verified/{USERS['a_pract'][0]}"
@@ -195,7 +195,7 @@ def test_only_practitioners_and_admins_record_consent():
 
 def test_writes_create_audit_rows():
     vid = scalar("a_entry", f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data) "
-                 f"values ('{ORG_A}','{PAT['A1']}','2024-07-07','Follow-up','1.0','{{}}') returning id;")
+                 f"values ('{ORG_A}','{PAT['A1']}','2024-07-07','follow_up','1.0','{{}}') returning id;")
     assert count("a_admin", "audit_log", f"row_id = '{vid}' and action = 'INSERT' "
                  f"and user_id = '{USERS['a_entry'][0]}'") == 1
 
@@ -213,3 +213,56 @@ def test_ai_eligibility_view_respects_practice_setting_and_isolation():
     assert scalar("b_pract", "select count(*) from ai_eligible_for_training;") == "0"
     # A user from A never sees B's rows through the view either.
     assert scalar("a_pract", f"select count(*) from ai_eligible_for_training where org_id='{ORG_B}';") == "0"
+
+
+# ---- consent (003) -----------------------------------------------------------------------------
+
+def _consent(org, pat, purpose, status, extra_cols="", extra_vals=""):
+    return (f"insert into patient_consents(org_id,patient_id,purpose,status,given_by,notice_version{extra_cols}) "
+            f"values ('{org}','{pat}','{purpose}','{status}','patient','n1'{extra_vals});")
+
+
+def test_withdrawal_in_the_same_transaction_wins():
+    # Both rows share one transaction, so they get the same recorded_at. The later one must still win.
+    scalar("a_pract", _consent(ORG_A, PAT["A1"], "ai_decision_support", "given")
+           + _consent(ORG_A, PAT["A1"], "ai_decision_support", "withdrawn"))
+    assert scalar("a_pract", f"select status from patient_consent_current where patient_id='{PAT['A1']}' "
+                  f"and purpose='ai_decision_support';") == "withdrawn"
+
+
+def test_consent_cannot_be_recorded_in_someone_elses_name_or_backdated():
+    out = scalar("a_pract", _consent(ORG_A, PAT["A2"], "care_record", "given", ",recorded_by,recorded_at",
+                                     f",'{USERS['a_admin'][0]}','2020-01-01'")
+                 .replace(";", " returning recorded_by || '|' || (recorded_at > now() - interval '1 minute');"))
+    assert out == f"{USERS['a_pract'][0]}|true"
+
+
+def test_consent_order_cannot_be_set_by_the_app():
+    must_fail("a_pract", _consent(ORG_A, PAT["A2"], "care_record", "given", ",seq", ",1"), "seq")
+
+
+def test_recording_consent_creates_an_audit_row():
+    cid = scalar("a_pract", _consent(ORG_A, PAT["A2"], "pooled_training", "given").replace(";", " returning id;"))
+    assert count("a_admin", "audit_log", f"row_id='{cid}' and table_name='patient_consents' "
+                 f"and user_id='{USERS['a_pract'][0]}'") == 1
+
+
+def test_current_consent_view_is_isolated_by_practice():
+    assert count("a_pract", "patient_consent_current", f"org_id='{ORG_B}'") == 0
+    assert count("b_pract", "patient_consent_current", f"org_id='{ORG_A}'") == 0
+    assert count("b_pract", "patient_consent_current", f"patient_id='{PAT['B1']}'") >= 1
+    assert scalar("a_pract", f"select status from patient_consent_current where patient_id='{PAT['A2']}' "
+                  f"and purpose='ai_model_training';") == "withdrawn"
+
+
+def test_patients_have_no_separate_consent_status():
+    must_fail("a_pract", "select consent_status from patients;", "does not exist")
+
+
+# ---- codes (003) -------------------------------------------------------------------------------
+
+def test_visit_type_is_stored_as_a_code():
+    ins = (f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data) "
+           f"values ('{ORG_A}','{PAT['A1']}','2024-08-08','{{t}}','2.0','{{{{}}}}');")
+    must_fail("a_entry", ins.format(t="First visit"), "visits_visit_type_check")
+    scalar("a_entry", ins.format(t="follow_up"))

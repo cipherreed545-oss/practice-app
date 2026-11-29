@@ -8,7 +8,7 @@ A web app where independent Ayurvedic practices enter patient visit records (old
 ## Stack
 - AWS Mumbai (ap-south-1): RDS PostgreSQL, Cognito, S3, ECS Fargate, CloudFront. See DEPLOYMENT.md. Row-level security is the isolation mechanism.
 - Frontend: static web app that talks only to our API; it never holds database credentials.
-- Form and validation come from one config: `ayurveda_form_config.json`. The JSON Schema (`ayurveda_visit_schema.json`) is generated from it. Never hand-edit the generated schema.
+- Form and validation come from one config: `config/form_config.json`. The JSON Schema (`generated/visit_schema.json`) and the kept copies in `generated/versions/` are generated from it. Never hand-edit generated files.
 
 ## Layout
 `config/form_config.json` (source of truth) -> `scripts/build.py` -> `generated/` (never hand-edit). `db/bootstrap.sql` and `db/migrations/` (numbered, never edit an applied one). `tests/` must pass before every commit: `make check && make test`. `legacy/` is reference only.
@@ -30,7 +30,7 @@ admin, practitioner, data_entry. Only practitioners can verify a visit. Data ent
 
 ## AI foundation rules (see AI_FOUNDATION.md)
 11. Store option codes, not display labels. Labels live in the config in English and Marathi.
-12. Keep the verbatim source text and the scan reference for every visit. Record provenance (`data_origin`).
+12. Keep the verbatim source text and the scan reference for every visit. Record provenance (`data_origin`). Never transcribe identity pages (such as page 1) into the source text, and replace any name in it with [name].
 13. Data may leave the production database for AI use only through the `ai_eligible_*` views, after de-identification.
 14. Call any AI model only from the server-side gateway, never from the browser. Never send identity fields.
 15. Split training data by patient. The gold evaluation set is frozen and never used for training.

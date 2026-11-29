@@ -5,14 +5,26 @@ Outputs (in generated/):
   visit_schema.json         JSON Schema (draft 2020-12) used to validate every saved visit
   form_standalone.html      Browser-only form (no server; for demos and operator trials)
   seed_schema_version.sql   SQL that registers this schema version in the database
+  versions/<version>/       A kept copy of each version's config and schema, so visits saved under
+                            an old version can always be shown and checked with their own fields
+
+Options are stored as codes: {"code": "follow_up", "label_en": "Follow-up", "label_mr": "..."}.
+Saved records hold the code; labels can be reworded without touching them.
+
+A version is "released" once versions/<version>/RELEASED exists (make release-form). After that:
+  - that version's files can never change: put changes in a new version number;
+  - every later config must keep each of its sections, fields (same type) and option codes.
+    Options that are no longer offered get "retired": true instead of being removed.
 
 Usage:
-  python3 scripts/build.py           write the files
-  python3 scripts/build.py --check   exit 1 if the files on disk are out of date (used in CI)
+  python3 scripts/build.py             write the files
+  python3 scripts/build.py --check     exit 1 if the files on disk are out of date (used in CI)
+  python3 scripts/build.py --release   mark the current version as released (freezes it)
 
 Standard library only, so it runs anywhere Python 3.9+ is installed.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -20,6 +32,9 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "config" / "form_config.json"
 TEMPLATE = ROOT / "web" / "form_template.html"
 OUT = ROOT / "generated"
+VERSIONS = OUT / "versions"
+RELEASED = "RELEASED"
+CODE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 FIELD_TYPES = {"text", "textarea", "number", "date", "select", "multi", "rows"}
 
@@ -52,8 +67,8 @@ def validate_config(c):
             o = f.get("options")
             if not o:
                 errs.append(f"{w}: needs options")
-            elif len(set(o)) != len(o):
-                errs.append(f"{w}: duplicate options")
+            else:
+                errs.extend(check_options(o, w))
         if t == "number" and "min" in f and "max" in f and f["min"] > f["max"]:
             errs.append(f"{w}: min is greater than max")
         if t == "rows":
@@ -86,15 +101,47 @@ def validate_config(c):
     return errs
 
 
+def check_options(options, where):
+    errs = []
+    codes = []
+    for o in options:
+        if not isinstance(o, dict):
+            errs.append(f"{where}: option {o!r} must be an object with code, label_en and label_mr")
+            continue
+        code = o.get("code")
+        if not isinstance(code, str) or not CODE.match(code):
+            errs.append(f"{where}: option code {code!r} must be lower case letters, digits and _ (starting with a letter)")
+        codes.append(code)
+        if not isinstance(o.get("label_en"), str) or not o["label_en"].strip():
+            errs.append(f"{where}.{code}: missing label_en")
+        if not isinstance(o.get("label_mr"), str) or not o["label_mr"].strip():
+            errs.append(f"{where}.{code}: missing label_mr")
+        extra = set(o) - {"code", "label_en", "label_mr", "retired"}
+        if extra:
+            errs.append(f"{where}.{code}: unknown option keys {sorted(extra)}")
+        if "retired" in o and not isinstance(o["retired"], bool):
+            errs.append(f"{where}.{code}: retired must be true or false")
+    for d in sorted({c for c in codes if codes.count(c) > 1 and isinstance(c, str)}):
+        errs.append(f"{where}: duplicate option code {d}")
+    if options and all(isinstance(o, dict) and o.get("retired") for o in options):
+        errs.append(f"{where}: every option is retired")
+    return errs
+
+
+def codes_of(f):
+    # Retired options stay valid, so records saved before they were retired still pass.
+    return [o["code"] for o in f["options"]]
+
+
 def prop(f):
     t = f["type"]
     req = bool(f.get("required"))
     d = {"title": f["label"]}
     if t == "select":
-        d.update(type="string", enum=list(f["options"])) if req else d.update(
-            type=["string", "null"], enum=list(f["options"]) + [None])
+        d.update(type="string", enum=codes_of(f)) if req else d.update(
+            type=["string", "null"], enum=codes_of(f) + [None])
     elif t == "multi":
-        d.update(type="array", items={"enum": list(f["options"])}, uniqueItems=True)
+        d.update(type="array", items={"enum": codes_of(f)}, uniqueItems=True)
     elif t == "number":
         d.update(type="number" if req else ["number", "null"])
         if "min" in f:
@@ -141,9 +188,60 @@ def dumps(o, indent=1):
     return json.dumps(o, indent=indent, ensure_ascii=False) + "\n"
 
 
+def fields_of(c):
+    """{(section, field, column or None): field} for every field and table column in a config."""
+    out = {}
+    for s in c["sections"]:
+        for f in s["fields"]:
+            out[(s["id"], f["id"], None)] = f
+            for col in f.get("cols", []):
+                out[(s["id"], f["id"], col["id"])] = col
+    return out
+
+
+def additive_problems(old, new):
+    """What `new` removed or changed from the released config `old`. Empty list means additive."""
+    errs = []
+    nf = fields_of(new)
+    for key, f in fields_of(old).items():
+        name = ".".join(k for k in key if k)
+        g = nf.get(key)
+        if g is None:
+            errs.append(f"{name} was in released version {old['version']} and has been removed")
+            continue
+        if g["type"] != f["type"]:
+            errs.append(f"{name} changed type from {f['type']} to {g['type']}")
+            continue
+        if f.get("options"):
+            missing = set(codes_of(f)) - set(codes_of(g))
+            if missing:
+                errs.append(f"{name}: option codes {sorted(missing)} were removed (mark them \"retired\": true instead)")
+    return errs
+
+
+def version_key(v):
+    return tuple(int(x) if x.isdigit() else x for x in re.split(r"[.]", v))
+
+
+def released_versions():
+    if not VERSIONS.exists():
+        return []
+    dirs = [d for d in VERSIONS.iterdir() if (d / RELEASED).exists()]
+    return sorted(dirs, key=lambda d: version_key(d.name))
+
+
 def build_all():
     c = json.loads(CONFIG.read_text(encoding="utf-8"))
     errs = validate_config(c)
+    for d in released_versions():
+        old = json.loads((d / "form_config.json").read_text(encoding="utf-8"))
+        if d.name == c["version"]:
+            if old != c:
+                errs.append(f"version {c['version']} is released and cannot change: give the config a new version number")
+        else:
+            if version_key(d.name) > version_key(c["version"]):
+                errs.append(f"config version {c['version']} is older than released version {d.name}")
+            errs.extend(additive_problems(old, c))
     if errs:
         raise SystemExit("Config problems:\n  - " + "\n  - ".join(errs))
     schema_text = dumps(build_schema(c))
@@ -154,7 +252,33 @@ def build_all():
     seed = (f"-- GENERATED by scripts/build.py. Registers schema version {c['version']}.\n"
             f"insert into schema_versions(version, schema) values ('{c['version']}', {tag}{schema_text.strip()}{tag}::jsonb)\n"
             f"on conflict (version) do nothing;\n")
-    return {"visit_schema.json": schema_text, "form_standalone.html": html, "seed_schema_version.sql": seed}
+    v = f"versions/{c['version']}/"
+    return {"visit_schema.json": schema_text, "form_standalone.html": html, "seed_schema_version.sql": seed,
+            v + "form_config.json": dumps(c), v + "visit_schema.json": schema_text}
+
+
+def rel(p):
+    try:
+        return p.relative_to(ROOT)
+    except ValueError:
+        return p
+
+
+def kept_version_problems():
+    """Every kept version folder must still match its own config (nobody edited it by hand)."""
+    errs = []
+    if VERSIONS.exists():
+        for d in sorted(VERSIONS.iterdir()):
+            cfg, sch = d / "form_config.json", d / "visit_schema.json"
+            if not cfg.exists() or not sch.exists():
+                errs.append(f"{rel(d)} is incomplete")
+                continue
+            old = json.loads(cfg.read_text(encoding="utf-8"))
+            if old.get("version") != d.name:
+                errs.append(f"{rel(cfg)} says version {old.get('version')}")
+            elif sch.read_text(encoding="utf-8") != dumps(build_schema(old)):
+                errs.append(f"{rel(sch)} does not match its config")
+    return errs
 
 
 def main():
@@ -162,15 +286,25 @@ def main():
     if "--check" in sys.argv:
         stale = [n for n, t in files.items()
                  if not (OUT / n).exists() or (OUT / n).read_text(encoding="utf-8") != t]
-        if stale:
-            print("Out of date: " + ", ".join(stale) + "\nRun: make build")
+        problems = kept_version_problems()
+        if stale or problems:
+            if stale:
+                print("Out of date: " + ", ".join(stale) + "\nRun: make build")
+            for p in problems:
+                print("Problem:", p)
             return 1
         print("Generated files are up to date.")
         return 0
-    OUT.mkdir(exist_ok=True)
     for n, t in files.items():
+        (OUT / n).parent.mkdir(parents=True, exist_ok=True)
         (OUT / n).write_text(t, encoding="utf-8")
         print("wrote", (OUT / n).relative_to(ROOT))
+    if "--release" in sys.argv:
+        version = json.loads(files[next(n for n in files if n.endswith("form_config.json"))])["version"]
+        marker = VERSIONS / version / RELEASED
+        marker.write_text("Released. Never change this folder; give the config a new version number.\n",
+                          encoding="utf-8")
+        print("released version", version)
     return 0
 
 

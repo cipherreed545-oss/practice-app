@@ -11,7 +11,7 @@
  ],
  "properties": {
   "schema_version": {
-   "const": "1.0"
+   "const": "2.0"
   },
   "patient_id": {
    "title": "Patient ID (code only, no name or phone)",
@@ -27,8 +27,8 @@
    "title": "Visit type",
    "type": "string",
    "enum": [
-    "First visit",
-    "Follow-up"
+    "first_visit",
+    "follow_up"
    ]
   },
   "age": {
@@ -47,9 +47,9 @@
     "null"
    ],
    "enum": [
-    "Female",
-    "Male",
-    "Other",
+    "female",
+    "male",
+    "other",
     null
    ]
   },
@@ -77,11 +77,11 @@
          "null"
         ],
         "enum": [
-         "Under 1 week",
-         "1-4 weeks",
-         "1-6 months",
-         "6-12 months",
-         "Over 1 year",
+         "under_1_week",
+         "weeks_1_to_4",
+         "months_1_to_6",
+         "months_6_to_12",
+         "over_1_year",
          null
         ]
        },
@@ -92,9 +92,9 @@
          "null"
         ],
         "enum": [
-         "Mild",
-         "Moderate",
-         "Severe",
+         "mild",
+         "moderate",
+         "severe",
          null
         ]
        },
@@ -105,10 +105,10 @@
          "null"
         ],
         "enum": [
-         "New",
-         "Improved",
-         "Same",
-         "Worse",
+         "new",
+         "improved",
+         "same",
+         "worse",
          null
         ]
        }
@@ -137,13 +137,13 @@
       "null"
      ],
      "enum": [
-      "Student",
-      "Service",
-      "Business",
-      "Homemaker",
-      "Manual labour",
-      "Retired",
-      "Other",
+      "student",
+      "service",
+      "business",
+      "homemaker",
+      "manual_labour",
+      "retired",
+      "other",
       null
      ]
     },
@@ -152,12 +152,12 @@
      "type": "array",
      "items": {
       "enum": [
-       "Air-conditioned",
-       "Non-AC",
-       "Outdoor",
-       "Dusty or fumes",
-       "Desk or computer",
-       "Frequent travel"
+       "air_conditioned",
+       "non_ac",
+       "outdoor",
+       "dusty_or_fumes",
+       "desk_or_computer",
+       "frequent_travel"
       ]
      },
      "uniqueItems": true
@@ -167,18 +167,18 @@
      "type": "array",
      "items": {
       "enum": [
-       "Diabetes",
-       "Hypertension",
-       "Asthma",
-       "Thyroid",
-       "Tuberculosis",
-       "Heart disease",
-       "Cancer",
-       "Skin disease",
-       "Surgery",
-       "Allergy",
-       "Other",
-       "None"
+       "diabetes",
+       "hypertension",
+       "asthma",
+       "thyroid",
+       "tuberculosis",
+       "heart_disease",
+       "cancer",
+       "skin_disease",
+       "surgery",
+       "allergy",
+       "other",
+       "none"
       ]
      },
      "uniqueItems": true
@@ -188,16 +188,16 @@
      "type": "array",
      "items": {
       "enum": [
-       "Diabetes",
-       "Hypertension",
-       "Asthma",
-       "Thyroid",
-       "Tuberculosis",
-       "Heart disease",
-       "Cancer",
-       "Skin disease",
-       "Other",
-       "None"
+       "diabetes",
+       "hypertension",
+       "asthma",
+       "thyroid",
+       "tuberculosis",
+       "heart_disease",
+       "cancer",
+       "skin_disease",
+       "other",
+       "none"
       ]
      },
      "uniqueItems": true
@@ -216,9 +216,9 @@
       "null"
      ],
      "enum": [
-      "Vegetarian",
-      "Eggetarian",
-      "Non-vegetarian",
+      "vegetarian",
+      "eggetarian",
+      "non_vegetarian",
       null
      ]
     },
@@ -229,9 +229,9 @@
       "null"
      ],
      "enum": [
-      "Good",
-      "Variable",
-      "Poor",
+      "good",
+      "variable",
+      "poor",
       null
      ]
     },
@@ -240,12 +240,12 @@
      "type": "array",
      "items": {
       "enum": [
-       "Sweet",
-       "Sour",
-       "Salty",
-       "Pungent",
-       "Bitter",
-       "Astringent"
+       "sweet",
+       "sour",
+       "salty",
+       "pungent",
+       "bitter",
+       "astringent"
       ]
      },
      "uniqueItems": true
@@ -273,12 +273,12 @@
      "type": "array",
      "items": {
       "enum": [
-       "Milk with fish",
-       "Fruit salad",
-       "Milk with salty food",
-       "Curd at night",
-       "Ice cream or cold drinks",
-       "None"
+       "milk_with_fish",
+       "fruit_salad",
+       "milk_with_salty_food",
+       "curd_at_night",
+       "ice_cream_or_cold_drinks",
+       "none"
       ]
      },
      "uniqueItems": true
@@ -290,9 +290,9 @@
       "null"
      ],
      "enum": [
-      "None",
-      "Occasional",
-      "Regular",
+      "none",
+      "occasional",
+      "regular",
       null
      ]
     },
@@ -301,10 +301,10 @@
      "type": "array",
      "items": {
       "enum": [
-       "Tobacco",
-       "Alcohol",
-       "Smoking",
-       "None"
+       "tobacco",
+       "alcohol",
+       "smoking",
+       "none"
       ]
      },
      "uniqueItems": true
@@ -332,11 +332,11 @@
       "null"
      ],
      "enum": [
-      "Hard",
-      "Normal",
-      "Loose",
-      "Sticky",
-      "Incomplete evacuation",
+      "hard",
+      "normal",
+      "loose",
+      "sticky",
+      "incomplete_evacuation",
       null
      ]
     },
@@ -347,9 +347,9 @@
       "null"
      ],
      "enum": [
-      "Normal",
-      "Excess",
-      "Low",
+      "normal",
+      "excess",
+      "low",
       null
      ]
     },
@@ -360,10 +360,10 @@
       "null"
      ],
      "enum": [
-      "Normal",
-      "Excess",
-      "Low",
-      "Foul smell",
+      "normal",
+      "excess",
+      "low",
+      "foul_smell",
       null
      ]
     },
@@ -374,10 +374,10 @@
       "null"
      ],
      "enum": [
-      "Sound",
-      "Disturbed",
-      "Insomnia",
-      "Excess sleep",
+      "sound",
+      "disturbed",
+      "insomnia",
+      "excess_sleep",
       null
      ]
     },
@@ -388,10 +388,10 @@
       "null"
      ],
      "enum": [
-      "None",
-      "Mild",
-      "Moderate",
-      "Severe",
+      "none",
+      "mild",
+      "moderate",
+      "severe",
       null
      ]
     },
@@ -400,12 +400,12 @@
      "type": "array",
      "items": {
       "enum": [
-       "Calm",
-       "Irritable",
-       "Anxious",
-       "Fearful",
-       "Jealous",
-       "Low mood"
+       "calm",
+       "irritable",
+       "anxious",
+       "fearful",
+       "jealous",
+       "low_mood"
       ]
      },
      "uniqueItems": true
@@ -417,10 +417,10 @@
       "null"
      ],
      "enum": [
-      "Regular",
-      "Irregular",
-      "Absent",
-      "Not applicable",
+      "regular",
+      "irregular",
+      "absent",
+      "not_applicable",
       null
      ]
     }
@@ -472,9 +472,9 @@
      "type": "array",
      "items": {
       "enum": [
-       "Vata",
-       "Pitta",
-       "Kapha"
+       "vata",
+       "pitta",
+       "kapha"
       ]
      },
      "uniqueItems": true
@@ -486,11 +486,11 @@
       "null"
      ],
      "enum": [
-      "None",
-      "White",
-      "Yellow",
-      "Brown",
-      "Black spots",
+      "none",
+      "white",
+      "yellow",
+      "brown",
+      "black_spots",
       null
      ]
     },
@@ -499,11 +499,11 @@
      "type": "array",
      "items": {
       "enum": [
-       "Dentate",
-       "Scalloped",
-       "Pale",
-       "Red",
-       "Cracked"
+       "dentate",
+       "scalloped",
+       "pale",
+       "red",
+       "cracked"
       ]
      },
      "uniqueItems": true
@@ -515,10 +515,10 @@
       "null"
      ],
      "enum": [
-      "Clear",
-      "Wheezing",
-      "Crepitations",
-      "Reduced air entry",
+      "clear",
+      "wheezing",
+      "crepitations",
+      "reduced_air_entry",
       null
      ]
     },
@@ -529,9 +529,9 @@
       "null"
      ],
      "enum": [
-      "Soft",
-      "Tender",
-      "Distended",
+      "soft",
+      "tender",
+      "distended",
       null
      ]
     }
@@ -547,9 +547,9 @@
      "type": "array",
      "items": {
       "enum": [
-       "Vata",
-       "Pitta",
-       "Kapha"
+       "vata",
+       "pitta",
+       "kapha"
       ]
      },
      "uniqueItems": true
@@ -561,10 +561,10 @@
       "null"
      ],
      "enum": [
-      "Sama",
-      "Manda",
-      "Tikshna",
-      "Vishama",
+      "sama",
+      "manda",
+      "tikshna",
+      "vishama",
       null
      ]
     },
@@ -575,9 +575,9 @@
       "null"
      ],
      "enum": [
-      "Mridu",
-      "Madhyama",
-      "Krura",
+      "mridu",
+      "madhyama",
+      "krura",
       null
      ]
     },
@@ -588,8 +588,8 @@
       "null"
      ],
      "enum": [
-      "Present",
-      "Absent",
+      "present",
+      "absent",
       null
      ]
     },
@@ -627,15 +627,15 @@
          "null"
         ],
         "enum": [
-         "Churna",
-         "Vati or tablet",
-         "Kashaya",
-         "Syrup",
-         "Capsule",
-         "Ghrita",
-         "Taila",
-         "Bhasma",
-         "Other",
+         "churna",
+         "vati_tablet",
+         "kashaya",
+         "syrup",
+         "capsule",
+         "ghrita",
+         "taila",
+         "bhasma",
+         "other",
          null
         ]
        },
@@ -653,12 +653,12 @@
          "null"
         ],
         "enum": [
-         "Once daily",
-         "Twice daily",
-         "Three times daily",
-         "Four times daily",
-         "At bedtime",
-         "As needed",
+         "once_daily",
+         "twice_daily",
+         "three_times_daily",
+         "four_times_daily",
+         "at_bedtime",
+         "as_needed",
          null
         ]
        },
@@ -669,11 +669,11 @@
          "null"
         ],
         "enum": [
-         "Before food",
-         "After food",
-         "Empty stomach",
-         "With food",
-         "Bedtime",
+         "before_food",
+         "after_food",
+         "empty_stomach",
+         "with_food",
+         "bedtime",
          null
         ]
        },
@@ -684,13 +684,13 @@
          "null"
         ],
         "enum": [
-         "Warm water",
-         "Honey",
-         "Milk",
-         "Ghee",
-         "Buttermilk",
-         "Ginger juice",
-         "Other",
+         "warm_water",
+         "honey",
+         "milk",
+         "ghee",
+         "buttermilk",
+         "ginger_juice",
+         "other",
          null
         ]
        },
@@ -712,15 +712,15 @@
      "type": "array",
      "items": {
       "enum": [
-       "Nasya",
-       "Steam inhalation",
-       "Dhumapana",
-       "Pranayama",
-       "Yoga",
-       "Avoid cold food",
-       "Avoid curd",
-       "Avoid incompatible food",
-       "Other"
+       "nasya",
+       "steam_inhalation",
+       "dhumapana",
+       "pranayama",
+       "yoga",
+       "avoid_cold_food",
+       "avoid_curd",
+       "avoid_incompatible_food",
+       "other"
       ]
      },
      "uniqueItems": true
