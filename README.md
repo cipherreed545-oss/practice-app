@@ -26,7 +26,9 @@ Phase 2 (core app) is in progress:
 
 Saving a visit can return `warnings` (for example a follow-up dated before the first visit). They never block the save.
 
-Not built yet: the web app, verification (Phase 3), scans, admin screens.
+- Web app shell (Vite, React, TypeScript): sign-in, choose practice, patients list with search and "Add patient", and a patient page with consent status.
+
+Not built yet: the visit form and timeline screens (next), verification (Phase 3), scans, admin screens.
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
@@ -39,6 +41,7 @@ Not built yet: the web app, verification (Phase 3), scans, admin screens.
 | `scripts/` | `build.py`, `migrate.py`, `pg_local.sh` (standard library and psql only) |
 | `tests/` | Isolation, catalog guard and build tests (Python, against the database directly) |
 | `api/` | The API (TypeScript, Fastify). `api/test/` holds its tests |
+| `frontend/` | The web app (Vite, React, TypeScript). `frontend/test/` holds its tests |
 | `shared/` | Types and dummy development users shared by the API and the web app |
 | `db/seed/dummy.sql` | Dummy practices, users and patients for local development and API tests |
 
@@ -59,7 +62,7 @@ export PGHOST=/tmp/practice-pg PGPORT=55432 PGUSER=postgres   # printed by make 
 make test                              # builds a fresh database, applies migrations, runs all tests
 make db-stop
 ```
-`make test` runs the Python database tests and the API tests. `make check` also type-checks the TypeScript.
+`make test` runs the Python database tests, the API tests and the web app tests. `make check` also type-checks the TypeScript.
 
 ### Run the API locally
 Needs Node 24 (`nvm install 24 && nvm use`; the version is in `.nvmrc`).
@@ -70,7 +73,9 @@ make dev-db                            # rebuild practice_dev with dummy data
 cp .env.example .env                   # local settings: APP_ENV=local, AUTH_MODE=dev
 make api                               # API on http://127.0.0.1:3000
 ```
-Sign in as a dummy user with `POST /api/dev/login` and `{"userId": "<id from shared/src/devUsers.ts>"}`, then send the returned token as `Authorization: Bearer <token>`.
+In a second terminal, `make web` starts the web app on http://127.0.0.1:5173 and forwards `/api` to the API. Choose a dummy user to sign in.
+
+Or call the API directly: sign in as a dummy user with `POST /api/dev/login` and `{"userId": "<id from shared/src/devUsers.ts>"}`, then send the returned token as `Authorization: Bearer <token>`.
 The development login only exists when `AUTH_MODE=dev`, and the API refuses to start with it unless `APP_ENV` is `local` or `test`.
 
 With Docker instead: `docker compose up -d`, then `export PGHOST=localhost PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres`.

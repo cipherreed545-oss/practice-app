@@ -1,0 +1,20 @@
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+
+// In development the web app and the API look like one site: Vite forwards /api to the local API,
+// so the browser never needs cross-site settings. In AWS, CloudFront does the same (DEPLOYMENT.md).
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    proxy: { '/api': 'http://127.0.0.1:3000' },
+  },
+  build: { sourcemap: false },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./test/setup.ts'],
+    testTimeout: 30_000,
+  },
+});

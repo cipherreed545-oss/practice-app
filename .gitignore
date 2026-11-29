@@ -18,3 +18,4 @@ exports/
 *.csv
 .venv/
 .DS_Store
+dist/
