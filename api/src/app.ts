@@ -8,6 +8,7 @@ import { devRoutes } from './routes/dev.ts';
 import { meRoutes } from './routes/me.ts';
 import { patientRoutes } from './routes/patients.ts';
 import { consentRoutes } from './routes/consents.ts';
+import { visitRoutes } from './routes/visits.ts';
 
 export interface AppDeps {
   config: Config;
@@ -83,7 +84,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       return reply.code(401).send({ error: 'Please sign in again.' });
     }
     if (err instanceof HttpError) {
-      return reply.code(err.statusCode).send({ error: err.message });
+      return reply.code(err.statusCode).send(err.details ? { error: err.message, details: err.details } : { error: err.message });
     }
     if ((err as { code?: unknown }).code === '42501') {
       // The database refused (row-level security or a missing privilege). Routes check roles first,
@@ -108,5 +109,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(meRoutes);
   app.register(patientRoutes);
   app.register(consentRoutes);
+  app.register(visitRoutes);
   return app;
 }

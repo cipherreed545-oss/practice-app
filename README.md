@@ -19,8 +19,14 @@ Phase 2 (core app) is in progress:
 | `GET /api/practices/:orgId/patients/:patientId` | One patient with current consent per purpose |
 | `GET /api/practices/:orgId/patients/:patientId/consents` | Current consent and the full history |
 | `POST /api/practices/:orgId/patients/:patientId/consents` | Record consent or a withdrawal (practitioners and admins) |
+| `POST /api/practices/:orgId/patients/:patientId/visits` | Add a new or historical visit. Saved as a draft; form data checked against its form version |
+| `GET /api/practices/:orgId/visits/:visitId` | One visit, with a `version` to send back when editing |
+| `PATCH /api/practices/:orgId/visits/:visitId` | Edit a visit. Refused if someone else saved it in between, or if data entry edits a verified visit |
+| `GET /api/practices/:orgId/patients/:patientId/timeline` | The patient's visits oldest first, with days between visits, complaints and medicines |
 
-Not built yet: visits and timeline endpoints, the web app, scans, admin screens. They are Phases 2 to 5.
+Saving a visit can return `warnings` (for example a follow-up dated before the first visit). They never block the save.
+
+Not built yet: the web app, verification (Phase 3), scans, admin screens.
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout

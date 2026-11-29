@@ -35,6 +35,7 @@ OUT = ROOT / "generated"
 VERSIONS = OUT / "versions"
 RELEASED = "RELEASED"
 CODE = re.compile(r"^[a-z][a-z0-9_]*$")
+VISIT_TYPES = {"first_visit", "follow_up"}
 
 FIELD_TYPES = {"text", "textarea", "number", "date", "select", "multi", "rows"}
 
@@ -98,6 +99,12 @@ def validate_config(c):
     required = {"patient_id", "visit_date", "visit_type"}
     if not required <= set(visit_ids):
         errs.append("visit section must contain patient_id, visit_date and visit_type")
+    else:
+        vt = next(f for f in next(s for s in secs if s.get("id") == "visit")["fields"] if f.get("id") == "visit_type")
+        vt_codes = {o.get("code") for o in vt.get("options") or [] if isinstance(o, dict)}
+        if vt_codes != VISIT_TYPES:
+            # The database only accepts these two codes (visits.visit_type check constraint).
+            errs.append(f"visit_type options must be exactly {sorted(VISIT_TYPES)}")
     return errs
 
 
@@ -172,7 +179,7 @@ def build_schema(c):
         else:
             props[s["id"]] = {"type": "object", "title": s["title"], "properties": p,
                               "additionalProperties": False}
-    return {
+    schema = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": c["title"],
         "description": ("One record is one visit. Group visits by patient_id. Baseline sections are "
@@ -182,6 +189,12 @@ def build_schema(c):
         "properties": props,
         "additionalProperties": False,
     }
+    first_only = [s["id"] for s in c["sections"] if s.get("first_only")]
+    if first_only:
+        # Baseline sections belong to first visits: a follow-up may not carry them.
+        schema["if"] = {"required": ["visit_type"], "properties": {"visit_type": {"const": "follow_up"}}}
+        schema["then"] = {"properties": {sid: False for sid in first_only}}
+    return schema
 
 
 def dumps(o, indent=1):
