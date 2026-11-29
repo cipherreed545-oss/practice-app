@@ -25,8 +25,19 @@ export function onTokenChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function signOut(): void {
+export type SignOutReason = 'idle';
+let lastReason: SignOutReason | null = null;
+
+export function signOut(reason?: SignOutReason): void {
+  lastReason = reason ?? null;
   setToken(null);
+}
+
+/** Why the last sign-out happened, once (the sign-in page shows it). */
+export function takeSignOutReason(): SignOutReason | null {
+  const r = lastReason;
+  lastReason = null;
+  return r;
 }
 
 export async function signInAsDummyUser(userId: string): Promise<void> {

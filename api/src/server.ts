@@ -4,7 +4,7 @@ import { cognitoVerifier, createDevAuth } from './auth.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import { createDb, createPool } from './db.ts';
 import { s3Storage } from './storage.ts';
-import { cognitoIdentityProvider, devIdentityProvider } from './idp.ts';
+import { MfaNotRequired, assertMfaRequired, cognitoIdentityProvider, devIdentityProvider } from './idp.ts';
 
 let config;
 try {
@@ -26,6 +26,12 @@ if (config.authMode === 'dev') {
   app = buildApp({ config, db, storage, idp, verifier: dev.verifier, devSign: dev.sign, devAccounts: idp.accounts });
   app.log.warn('Development login is on. Dummy data only.');
 } else {
+  try {
+    await assertMfaRequired(config.cognito!);
+  } catch (err) {
+    console.error(`API not started: ${err instanceof MfaNotRequired ? err.message : 'could not check the Cognito user pool settings.'}`);
+    process.exit(1);
+  }
   app = buildApp({ config, db, storage, idp: cognitoIdentityProvider(config.cognito!), verifier: cognitoVerifier(config.cognito!) });
 }
 app.addHook('onClose', () => db.close());

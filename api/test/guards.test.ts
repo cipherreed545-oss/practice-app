@@ -38,7 +38,8 @@ describe('source code', () => {
   });
 
   it('has no delete routes', () => {
-    for (const { file, text } of sources()) expect(text, file).not.toMatch(/\.delete\(|method:\s*['"]DELETE/);
+    // A route is registered as app.delete('/api/...') or with method: 'DELETE'. (Map.delete is fine.)
+    for (const { file, text } of sources()) expect(text, file).not.toMatch(/\.delete\(\s*['"`]\/|method:\s*['"]DELETE/);
   });
 });
 
