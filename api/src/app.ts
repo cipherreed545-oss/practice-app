@@ -6,6 +6,8 @@ import { HttpError, notSetUp } from './errors.ts';
 import { healthRoutes } from './routes/health.ts';
 import { devRoutes } from './routes/dev.ts';
 import { meRoutes } from './routes/me.ts';
+import { patientRoutes } from './routes/patients.ts';
+import { consentRoutes } from './routes/consents.ts';
 
 export interface AppDeps {
   config: Config;
@@ -83,6 +85,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     if (err instanceof HttpError) {
       return reply.code(err.statusCode).send({ error: err.message });
     }
+    if ((err as { code?: unknown }).code === '42501') {
+      // The database refused (row-level security or a missing privilege). Routes check roles first,
+      // so this is a safety net; log it because it may mean a route forgot a check.
+      request.log.warn({ err }, 'database refused a request');
+      return reply.code(403).send({ error: 'You do not have permission to do that.' });
+    }
     if (err.validation) {
       return reply.code(400).send({ error: 'Some details are not valid.', details: err.message });
     }
@@ -98,5 +106,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(healthRoutes);
   if (deps.devSign) app.register(devRoutes, { sign: deps.devSign });
   app.register(meRoutes);
+  app.register(patientRoutes);
+  app.register(consentRoutes);
   return app;
 }

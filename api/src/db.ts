@@ -9,6 +9,10 @@ import pg from 'pg';
 import type { DbSettings } from './config.ts';
 import { isUuid } from './ids.ts';
 
+// Return SQL dates (type 1082) as plain 'YYYY-MM-DD' text. Turning them into JavaScript dates would
+// attach a time zone and could shift a visit to the day before.
+pg.types.setTypeParser(1082, (value: string) => value);
+
 export interface Tx {
   query<R extends pg.QueryResultRow = pg.QueryResultRow>(text: string, params?: unknown[]): Promise<pg.QueryResult<R>>;
 }
