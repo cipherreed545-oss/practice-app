@@ -1,4 +1,4 @@
-.PHONY: build check test db-start db-stop migrate dev-db api release-form node-version
+.PHONY: build check test db-start db-stop migrate dev-db api web release-form node-version
 
 # Use the project virtual environment (.venv) when it exists, otherwise the system python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),$(abspath .venv/bin/python),python3)
@@ -34,3 +34,6 @@ dev-db:           ## rebuild the local practice_dev database with dummy data
 
 api:              ## run the API locally (reads .env)
 	npm start -w api
+
+web:              ## run the web app locally on http://127.0.0.1:5173 (needs `make api` running)
+	npm run dev -w frontend

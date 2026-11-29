@@ -1,0 +1,66 @@
+import type { ReactNode } from 'react';
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
+import { signOut } from './auth.ts';
+import { ROLE_LABELS, useMe, useToken } from './session.ts';
+import { ChoosePracticePage } from './pages/ChoosePracticePage.tsx';
+import { PatientPage } from './pages/PatientPage.tsx';
+import { PatientsPage } from './pages/PatientsPage.tsx';
+import { SignInPage } from './pages/SignInPage.tsx';
+import { NotFound } from './ui.tsx';
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/" element={<SignedIn><ChoosePracticePage /></SignedIn>} />
+      <Route path="/practices/:orgId/patients" element={<SignedIn><PatientsPage /></SignedIn>} />
+      <Route path="/practices/:orgId/patients/:patientId" element={<SignedIn><PatientPage /></SignedIn>} />
+      <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
+    </Routes>
+  );
+}
+
+/** Shows the page only to someone signed in; everyone else goes to the sign-in page. */
+function SignedIn({ children }: { children: ReactNode }) {
+  const token = useToken();
+  if (!token) return <Navigate to="/sign-in" replace />;
+  return (
+    <>
+      <Header />
+      {children}
+    </>
+  );
+}
+
+function Header() {
+  const me = useMe();
+  const { orgId } = useParams();
+  const navigate = useNavigate();
+  const practice = me.data?.practices.find((p) => p.id === orgId);
+  const manyPractices = (me.data?.practices.length ?? 0) > 1;
+
+  return (
+    <header className="top">
+      <Link to={practice ? `/practices/${practice.id}/patients` : '/'} className="brand">
+        Practice records
+      </Link>
+      {practice && (
+        <span>
+          {practice.name} · {ROLE_LABELS[practice.role]}
+          {manyPractices && <> · <Link to="/">Change practice</Link></>}
+        </span>
+      )}
+      <span className="spacer" />
+      {me.data?.email && <span className="muted">{me.data.email}</span>}
+      <button
+        type="button"
+        onClick={() => {
+          signOut();
+          navigate('/sign-in');
+        }}
+      >
+        Sign out
+      </button>
+    </header>
+  );
+}
