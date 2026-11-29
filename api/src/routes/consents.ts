@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import { CURRENT_NOTICES, type ConsentGivenBy, type ConsentHistory, type ConsentPurpose, type ConsentRecord, type ConsentStatus } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, requirePatient, requireRole } from '../practice.ts';
+import { inPractice, logAccess, requirePatient, requireRole } from '../practice.ts';
 import { CURRENT_CONSENTS_SQL } from './patients.ts';
 import { consentBody, consentRecord, patientParams } from './schemas.ts';
 
@@ -38,6 +38,7 @@ export async function consentRoutes(app: FastifyInstance) {
           `select ${RECORD_COLUMNS} from patient_consents where org_id = $1 and patient_id = $2 order by seq desc`,
           args,
         );
+        await logAccess(ctx, 'consents', { patientId: request.params.patientId });
         return { current: current.rows, history: history.rows };
       }),
   );

@@ -11,7 +11,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { NewVisit, SavedVisit, SentBack, Timeline, TimelineEntry, Visit, VisitData, VisitEdit, VisitReview, VisitType } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
-import { inPractice, type PracticeContext } from '../practice.ts';
+import { inPractice, logAccess, type PracticeContext } from '../practice.ts';
 import { checkVisitData } from '../visitSchema.ts';
 import { patientParams, uuid } from './schemas.ts';
 
@@ -250,7 +250,12 @@ export async function visitRoutes(app: FastifyInstance) {
         response: { 200: visitResponse },
       },
     },
-    (request) => inPractice(request, request.params.orgId, (ctx) => loadVisit(ctx, request.params.visitId)),
+    (request) =>
+      inPractice(request, request.params.orgId, async (ctx) => {
+        const visit = await loadVisit(ctx, request.params.visitId);
+        await logAccess(ctx, 'visit', { patientId: visit.patientId, objectId: visit.id });
+        return visit;
+      }),
   );
 
   app.patch<{ Params: { orgId: string; visitId: string }; Body: VisitEdit }>(
@@ -321,6 +326,7 @@ export async function visitRoutes(app: FastifyInstance) {
       inPractice(request, request.params.orgId, async (ctx): Promise<Timeline> => {
         const patientId = request.params.patientId;
         const code = await patientCode(ctx, patientId);
+        await logAccess(ctx, 'timeline', { patientId });
         const r = await ctx.tx.query<Visit>(
           `select ${VISIT_COLUMNS} ${FROM_VISITS}
             where v.org_id = $1 and v.patient_id = $2

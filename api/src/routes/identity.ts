@@ -4,7 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { IdentitySearchResult, PatientIdentity } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, requirePatient, requireRole } from '../practice.ts';
+import { inPractice, logAccess, requirePatient, requireRole } from '../practice.ts';
 import { patientParams, practiceParams } from './schemas.ts';
 
 export const IDENTITY_ROLES = ['admin', 'practitioner'] as const;
@@ -35,6 +35,7 @@ export async function identityRoutes(app: FastifyInstance) {
         requireRole(ctx, IDENTITY_ROLES, ONLY);
         const r = await ctx.tx.query<PatientIdentity>(
           `select ${COLUMNS} from patient_identity where patient_id = $1 and org_id = $2`, [request.params.patientId, ctx.orgId]);
+        await logAccess(ctx, 'identity', { patientId: request.params.patientId });
         return r.rows[0] ?? EMPTY;
       }),
   );
@@ -107,6 +108,7 @@ export async function identityRoutes(app: FastifyInstance) {
             limit 50`,
           [ctx.orgId, `%${likeEscape(term)}%`],
         );
+        await logAccess(ctx, 'identity_search', { count: r.rows.length });   // never the search words
         return { results: r.rows };
       }),
   );

@@ -8,6 +8,7 @@ import type { NoticeState } from './VisitPage.tsx';
 import { ScanPages } from '../scans.tsx';
 import { ConsentSection } from '../ConsentSection.tsx';
 import { IdentitySection } from '../IdentitySection.tsx';
+import { PatientViews } from './AccessLogPage.tsx';
 
 /** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
 export function Notice({ state }: { state: unknown }) {
@@ -69,6 +70,8 @@ export function PatientPage() {
       <IdentitySection orgId={practice.id} patientId={p.id} canSee={practice.role !== 'data_entry'} />
 
       <ConsentSection orgId={practice.id} patientId={p.id} canRecord={practice.role !== 'data_entry'} />
+
+      {practice.role === 'admin' && <PatientViews orgId={practice.id} patientId={p.id} />}
     </main>
   );
 }

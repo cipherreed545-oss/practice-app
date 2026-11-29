@@ -40,7 +40,7 @@ Claude plan prices and limits, Bedrock model ids and availability in the account
 5. Question to Anthropic about using Claude outputs for training.
 
 ## Known technical gaps
-Record views are not logged yet, including identity details, name searches and scan images (Phase 6). Adding people uses a local stand-in for Cognito until Phase 7. Practices themselves are still created by an administrator script.
+Adding people uses a local stand-in for Cognito until Phase 7. Practices themselves are still created by an administrator script.
 
 ## Decision log (append new entries, newest last)
 - Phase 1 completed: schema, migrations for plain PostgreSQL, build script, 60 passing tests.
@@ -86,3 +86,6 @@ Record views are not logged yet, including identity details, name searches and s
 - 2026-11-30: Fixed a test that compared practice B's whole patient list before and after; other test files add B patients at the same time, so it now checks only for the patient it tried to add.
 - 2026-11-30: Identity details. `GET`/`PUT .../patients/:id/identity` and `GET .../identity-search?name=` are the only endpoints that return names, phones or addresses, for practitioners and admins only (data entry gets 403 with a plain reason; another practice gets 404). The patient list's `hasIdentity` is null for data entry, because the database hides identity rows from them and "false" would mislead. Name search matches any part of the name, ignores capitals, treats % and _ literally, needs two letters, returns at most 50, and the screen searches only when typing pauses (each search is a look-up of identity details). A test sweeps every endpoint as data entry to prove no identity field ever appears.
 - 2026-11-30: Phase 5 is built. Its browser test is `e2e/admin.spec.ts`.
+- 2026-11-30: Phase 6 plan approved with the recommended answers: multi-factor sign-in for everyone, including data entry; the access log is never deleted for now (ask the lawyer for a retention period; DPDP Rules are believed to require at least one year, to confirm); automatic sign-out after 15 minutes without activity, with a warning a minute before; admins see their own practice's access log; "give a patient a copy of their data" waits for the lawyer's advice.
+- 2026-11-30: Migration 007 and access logging. `access_log` is add-only; only `log_access()` (security definer) writes it, always in the signed-in person's name and only for a practice they are in; admins read their own practice only. The API logs each read in the same transaction as the read, after the access checks, so refused reads are not logged and a read that cannot be logged fails. Name searches store only the result count. Saving is not logged here (changes are in `audit_log`). Note: in development, React's StrictMode runs some screen loads twice, so the log shows duplicate views; production builds do not.
+- 2026-11-30: "Who has viewed this patient" shows one line per person (views, last viewed, whether they saw the identity details), because opening the patient page logs several views by the admin themselves.

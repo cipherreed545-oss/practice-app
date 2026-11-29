@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Member, MemberList, NewMember } from '@practice/shared';
 import { HttpError } from '../errors.ts';
 import type { IdentityProvider } from '../idp.ts';
-import { inPractice, requireRole, type PracticeContext } from '../practice.ts';
+import { inPractice, logAccess, requireRole, type PracticeContext } from '../practice.ts';
 import { practiceParams, uuid } from './schemas.ts';
 
 const ADMINS_ONLY = 'Only admins can manage the people of a practice.';
@@ -52,7 +52,9 @@ export async function peopleRoutes(app: FastifyInstance, opts: { idp: IdentityPr
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<MemberList> => {
         requireRole(ctx, ['admin'], ADMINS_ONLY);
-        return { members: await listMembers(ctx) };
+        const members = await listMembers(ctx);
+        await logAccess(ctx, 'members', { count: members.length });
+        return { members };
       }),
   );
 

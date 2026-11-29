@@ -254,6 +254,27 @@ export interface DevAccountList {
   accounts: { id: string; label: string }[];
 }
 
+export type AccessKind = 'patient' | 'timeline' | 'visit' | 'identity' | 'identity_search' | 'scans' | 'scan_image'
+  | 'consents' | 'members' | 'review_queue' | 'access_log';
+
+/** One view of a record. Search words are never kept, only how many results a search returned. */
+export interface AccessLogEntry {
+  id: number;
+  at: string;
+  userId: string;
+  kind: AccessKind;
+  patientId: string | null;
+  patientCode: string | null;
+  objectId: string | null;
+  resultCount: number | null;
+}
+
+export interface AccessLog {
+  entries: AccessLogEntry[];
+  /** Pass as `before` for older entries; null when there are no more. */
+  nextBefore: number | null;
+}
+
 export { CONSENT_NOTICES, CURRENT_NOTICES, type ConsentNotice } from './consentNotices.ts';
 /** One medicine on a practice's list (formulary). Retired medicines stay for old records. */
 export interface Medicine {

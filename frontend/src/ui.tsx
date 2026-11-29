@@ -41,6 +41,12 @@ export function useCurrentPractice(): { practice: PracticeMembership | null; loa
   };
 }
 
+/** A moment for the screen, such as "5 Mar 2020, 3:04 pm", in this computer's time zone. */
+export function formatDateTime(value: string | null): string {
+  if (!value) return '—';
+  return new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 /**
  * A date for the screen, such as "5 Mar 2020". A plain date (YYYY-MM-DD, like a visit date) is shown
  * as written. A timestamp (like "verified at") is shown in this computer's time zone, so a save at
