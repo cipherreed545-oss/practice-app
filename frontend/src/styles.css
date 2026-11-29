@@ -80,3 +80,20 @@ pre.source { white-space: pre-wrap; font: inherit; margin: 0; }
 .note { color: var(--warn); }
 .queue, .history { margin: 0; padding-left: 1.2rem; }
 .queue li { margin: 6px 0; }
+
+.viewer { display: flex; flex-direction: column; gap: 6px; }
+.viewer-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.viewer-bar .spacer { flex: 1; }
+.viewer-frame { overflow: auto; max-height: 75vh; border: 1px solid var(--line); background: #777; padding: 8px; }
+.page-box { position: relative; margin: 0 auto; }
+.page-box .page-image { position: absolute; left: 50%; top: 50%; max-width: none; }
+.page-box .scan-placeholder { position: absolute; inset: 0; }
+.scan-placeholder { display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px;
+  background: var(--surface); color: var(--muted); border: 1px dashed var(--line); min-height: 120px; font-size: 0.9rem; }
+.link-page { display: flex; gap: 6px; align-items: center; font-weight: 600; }
+.thumbs { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.thumb p { margin: 6px 0; }
+.thumb .actions button { font-size: 0.85rem; padding: 4px 8px; }
+.thumb-image { height: 200px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.thumb-image img { max-width: 100%; max-height: 200px; }
+.side .viewer { margin-bottom: 12px; }

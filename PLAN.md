@@ -26,7 +26,7 @@ Done when: an operator can enter a patient's old visits in date order and see th
 Prompt: "Add a practitioner review queue of draft visits. A practitioner can edit and verify. Show who entered and who verified each visit. Data entry operators cannot verify."
 Done when: tests prove operators cannot verify; the review queue works.
 
-## Phase 4: Scans
+## Phase 4: Scans (BUILT: see README; images go through the API, not presigned links; `e2e/scans.spec.ts` proves the "Done when")
 Prompt: "Add private scan upload to a private S3 bucket, with bucket policies and presigned URLs limiting access to the practice's own folder. Link scans to visits. Show the scan beside the form during historical entry, with zoom and rotate."
 Done when: practice A cannot open practice B's files (tested).
 

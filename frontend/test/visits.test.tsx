@@ -90,7 +90,7 @@ describe('adding an old visit from paper', () => {
     expect(post.body).toEqual({
       visitDate: '2019-12-01', visitType: 'follow_up', entryMode: 'historical', schemaVersion: CURRENT_VERSION,
       data: { complaints: { items: [{ complaint: 'cold', severity: 'mild' }] } },
-      sourceText: '[name] c/o cold', sourcePageRef: 'File 1, page 5',
+      sourceText: '[name] c/o cold', sourcePageRef: 'File 1, page 5', scanIds: [],
     });
   });
 

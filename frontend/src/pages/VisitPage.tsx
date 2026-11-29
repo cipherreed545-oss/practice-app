@@ -9,6 +9,7 @@ import { CURRENT_VERSION, configFor, copyableData, dataToSave, type FormConfig }
 import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 import { VisitForm } from '../VisitForm.tsx';
+import { ScanViewer, pageReference, useScans } from '../scans.tsx';
 
 /** Passed to the page we return to after saving, so it can say what happened. */
 export interface NoticeState {
@@ -90,6 +91,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const [params] = useSearchParams();
   const queryClient = useQueryClient();
   const nameOf = useNames(orgId);
+  const scans = useScans(orgId, patient.id);
 
   const initial = {
     visitDate: existing?.visitDate ?? (mode === 'new' ? todayLocal() : ''),
@@ -97,12 +99,16 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
     data: existing?.data ?? {},
     sourceText: existing?.sourceText ?? '',
     sourcePageRef: existing?.sourcePageRef ?? '',
+    scanIds: existing?.scanIds ?? [],
   };
   const [visitDate, setVisitDate] = useState(initial.visitDate);
   const [visitType, setVisitType] = useState<VisitType>(initial.visitType);
   const [data, setData] = useState<VisitData>(initial.data);
   const [sourceText, setSourceText] = useState(initial.sourceText);
   const [sourcePageRef, setSourcePageRef] = useState(initial.sourcePageRef);
+  const [scanIds, setScanIds] = useState<string[]>(initial.scanIds);
+  // The page reference fills itself from the linked pages, until someone types their own.
+  const [autoRef, setAutoRef] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -116,8 +122,16 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const fromReview = params.get('from') === 'review';
   const backUrl = fromReview ? `/practices/${orgId}/review` : `/practices/${orgId}/patients/${patient.id}`;
   const snapshot = (d: typeof initial) =>
-    JSON.stringify([d.visitDate, d.visitType, dataToSave(config, d.data, d.visitType), d.sourceText.trim(), d.sourcePageRef.trim()]);
-  const dirty = snapshot({ visitDate, visitType, data, sourceText, sourcePageRef }) !== snapshot(initial);
+    JSON.stringify([d.visitDate, d.visitType, dataToSave(config, d.data, d.visitType), d.sourceText.trim(), d.sourcePageRef.trim(), [...d.scanIds].sort()]);
+  const dirty = snapshot({ visitDate, visitType, data, sourceText, sourcePageRef, scanIds }) !== snapshot(initial);
+  const canSeeIdentity = practice.role !== 'data_entry';
+
+  function linkPages(ids: string[]) {
+    setScanIds(ids);
+    const ref = pageReference(patient.code, scans.data ?? [], ids);
+    if (!sourcePageRef.trim() || sourcePageRef === autoRef) setSourcePageRef(ref);
+    setAutoRef(ref);
+  }
   const lastReview = existing?.reviews.at(-1);
   const sentBack = existing && !verified && lastReview?.action === 'sent_back' ? lastReview : null;
 
@@ -165,7 +179,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
       if (existing) {
         const edit: VisitEdit = {
           version: existing.version, visitDate, visitType, data: toSave,
-          sourceText: sourceText.trim() || null, sourcePageRef: sourcePageRef.trim() || null,
+          sourceText: sourceText.trim() || null, sourcePageRef: sourcePageRef.trim() || null, scanIds,
           ...(verify ? { verify: true } : {}),
         };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/visits/${existing.id}`, { method: 'PATCH', body: edit });
@@ -174,6 +188,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           visitDate, visitType, entryMode: mode, schemaVersion: config.version, data: toSave,
           sourceText: historical ? sourceText.trim() || null : null,
           sourcePageRef: historical ? sourcePageRef.trim() || null : null,
+          scanIds,
         };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/patients/${patient.id}/visits`, { method: 'POST', body });
       }
@@ -208,7 +223,9 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   }
 
   const title = existing ? `Visit on ${formatDate(existing.visitDate)}` : historical ? 'Add old visit from paper' : 'Add new visit';
-  const showSidePanel = !!existing && isPractitioner && historical && !!existing.sourceText;
+  const showOriginalBeside = !!existing && isPractitioner && historical && !!existing.sourceText;
+  const hasScans = (scans.data?.length ?? 0) > 0;
+  const showSidePanel = (historical && hasScans) || showOriginalBeside || scanIds.length > 0;
 
   return (
     <main className={showSidePanel ? 'wide' : undefined}>
@@ -236,8 +253,23 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
         {showSidePanel && (
           <aside className="card side" aria-label="Paper record">
             <h2>From the paper record</h2>
-            <p className="muted">{existing!.sourcePageRef ?? 'No page reference'}</p>
-            <pre className="source">{existing!.sourceText}</pre>
+            {scans.data && scans.data.length > 0 && (
+              <ScanViewer
+                orgId={orgId}
+                scans={scans.data}
+                canSeeIdentity={canSeeIdentity}
+                linked={scanIds}
+                onLinkedChange={readOnly ? undefined : linkPages}
+                startAt={scanIds[0]}
+              />
+            )}
+            {scanIds.length > 0 && <p className="muted">{scanIds.length} {scanIds.length === 1 ? 'page' : 'pages'} linked to this visit.</p>}
+            {showOriginalBeside && (
+              <>
+                <p className="muted">{existing!.sourcePageRef ?? 'No page reference'}</p>
+                <pre className="source">{existing!.sourceText}</pre>
+              </>
+            )}
           </aside>
         )}
         <form onSubmit={onSubmit}>

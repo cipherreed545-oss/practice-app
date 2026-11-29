@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 import type { NoticeState } from './VisitPage.tsx';
+import { ScanPages } from '../scans.tsx';
 
 /** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
 export function Notice({ state }: { state: unknown }) {
@@ -67,6 +68,8 @@ export function PatientPage() {
 
       <TimelineList orgId={practice.id} patientId={p.id} />
 
+      <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={practice.role !== 'data_entry'} />
+
       <section className="card">
         <h2>Consent</h2>
         {p.consents.length === 0 ? (
@@ -114,6 +117,7 @@ function TimelineList({ orgId, patientId }: { orgId: string; patientId: string }
                 {v.daysSincePrevious === null ? 'Earliest visit' : `${v.daysSincePrevious} days after the previous visit`}
                 {' · '}
                 {v.entryMode === 'historical' ? 'entered from paper' : 'new visit'}
+                {v.scanCount > 0 && <> · {v.scanCount} scanned {v.scanCount === 1 ? 'page' : 'pages'}</>}
                 {' · '}
                 entered by {nameOf(v.enteredBy)}
                 {v.status === 'verified' && <> · verified by {nameOf(v.verifiedBy)} on {formatDate(v.verifiedAt)}</>}

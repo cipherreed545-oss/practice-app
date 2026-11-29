@@ -12,27 +12,51 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+async function send(path: string, method: string, body: BodyInit | undefined, contentType?: string): Promise<Response> {
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers.authorization = `Bearer ${token}`;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-
+  if (contentType) headers['content-type'] = contentType;
   let res: Response;
   try {
-    res = await fetch(path, {
-      method: options.method ?? 'GET',
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
+    res = await fetch(path, { method, headers, body });
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.');
   }
-
   if (res.status === 401) {
     signOut();
     throw new ApiError(401, 'Please sign in again.');
   }
+  return res;
+}
+
+async function failure(res: Response): Promise<ApiError> {
+  const text = await res.text();
+  let b: { error?: string; details?: string[] } = {};
+  try {
+    b = text ? JSON.parse(text) : {};
+  } catch { /* not JSON */ }
+  return new ApiError(res.status, b.error ?? 'Something went wrong. Please try again.', b.details ?? []);
+}
+
+/** A scan image, fetched with the access token (an <img> tag cannot send it). Kept in memory only. */
+export async function apiImage(path: string): Promise<Blob> {
+  const res = await send(path, 'GET', undefined);
+  if (!res.ok) throw await failure(res);
+  return res.blob();
+}
+
+/** Upload one file as the request body. The file's name is never sent (it may contain a patient's name). */
+export async function apiUpload<T>(path: string, file: Blob): Promise<T> {
+  const res = await send(path, 'POST', file, file.type || 'application/octet-stream');
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T;
+}
+
+export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await send(path, options.method ?? 'GET',
+    options.body === undefined ? undefined : JSON.stringify(options.body),
+    options.body === undefined ? undefined : 'application/json');
   const text = await res.text();
   const body = text ? (JSON.parse(text) as unknown) : null;
   if (!res.ok) {

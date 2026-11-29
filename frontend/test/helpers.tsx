@@ -21,17 +21,26 @@ export const STAFF = [
   { userId: 'a1000000-0000-0000-0000-000000000003', displayName: 'Data entry A (dummy)' },
 ];
 
+/** Answers every test gets unless it says otherwise: the dummy staff, and no scanned pages. */
+function defaultRoute(method: string, path: string): Reply | undefined {
+  if (method !== 'GET') return undefined;
+  if (path.endsWith('/staff')) return { body: { staff: STAFF } };
+  if (/\/patients\/[^/]+\/scans$/.test(path)) return { body: { scans: [] } };
+  return undefined;
+}
+
 type Reply = { status?: number; body?: unknown } | ((url: URL, init: RequestInit) => { status?: number; body?: unknown });
 
 /** Replace fetch. Keys are "METHOD /path" (query string ignored); unknown calls fail the test. */
 export function fakeApi(routes: Record<string, Reply>) {
-  const calls: { method: string; url: URL; body: unknown; auth: string | null }[] = [];
+  const calls: { method: string; url: URL; body: unknown; auth: string | null; contentType: string | null }[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(String(input), 'http://localhost');
     const method = (init.method ?? 'GET').toUpperCase();
     const headers = (init.headers ?? {}) as Record<string, string>;
-    calls.push({ method, url, body: init.body ? JSON.parse(String(init.body)) : undefined, auth: headers.authorization ?? null });
-    const route = routes[`${method} ${url.pathname}`] ?? (method === 'GET' && url.pathname.endsWith('/staff') ? { body: { staff: STAFF } } : undefined);
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;   // uploads stay as files
+    calls.push({ method, url, body, auth: headers.authorization ?? null, contentType: headers['content-type'] ?? null });
+    const route = routes[`${method} ${url.pathname}`] ?? defaultRoute(method, url.pathname);
     if (!route) throw new Error(`Unexpected request: ${method} ${url.pathname}`);
     const r = typeof route === 'function' ? route(url, init) : route;
     return new Response(r.body === undefined ? '' : JSON.stringify(r.body), { status: r.status ?? 200 });
