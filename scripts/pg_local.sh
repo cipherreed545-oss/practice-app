@@ -26,6 +26,10 @@ fi
 
 case "${1:-}" in
   start)
+    if [ -f "$DIR/data/PG_VERSION" ] && ${RUN[@]+"${RUN[@]}"} "$BIN/pg_ctl" -D "$DIR/data" status >/dev/null 2>&1; then
+      echo "PostgreSQL is already running. export PGHOST=$DIR PGPORT=$PORT PGUSER=postgres"
+      exit 0
+    fi
     mkdir -p "$DIR"; chown -R "$(${RUN[@]+"${RUN[@]}"} id -un)" "$DIR" 2>/dev/null || true
     if [ ! -f "$DIR/data/PG_VERSION" ]; then
       ${RUN[@]+"${RUN[@]}"} "$BIN/initdb" -D "$DIR/data" -U postgres --auth=trust >/dev/null

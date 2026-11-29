@@ -10,7 +10,9 @@ case "${PGHOST:-}" in
   /tmp/*|localhost|127.0.0.1) ;;
   *) echo "Refusing: PGHOST must be a local database (got '${PGHOST:-unset}')"; exit 1 ;;
 esac
-q() { psql -X -q -v ON_ERROR_STOP=1 "$@"; }
+# Setup runs as the local superuser, whatever PGUSER says (.env sets PG* for the editor's terminal).
+ADMIN="${PG_SUPERUSER:-postgres}"
+q() { PGUSER="$ADMIN" psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 q -d postgres -c "drop database if exists $DB with (force);"
 q -d postgres -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname='migrator') then create role migrator login nosuperuser nobypassrls; end if; end \$\$;"
 q -d postgres -c "create database $DB owner migrator;"
