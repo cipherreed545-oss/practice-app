@@ -81,6 +81,7 @@ def db():
         seed.append(f"insert into users(id,email) values ('{uid}','{n}@example.test');")
         if org:
             seed.append(f"insert into memberships values ('{uid}','{org}','{role}');")
+            seed.append(f"insert into practice_staff values ('{org}','{uid}','{n} (dummy)');")
     seed.append(f"insert into patients(id,org_id,code) values ('{PAT['A1']}','{ORG_A}','A-001'),"
                 f"('{PAT['A2']}','{ORG_A}','A-002'),('{PAT['B1']}','{ORG_B}','B-001');")
     seed.append(f"insert into patient_identity values ('{PAT['A1']}','{ORG_A}','Dummy Person A1','000','x'),"
