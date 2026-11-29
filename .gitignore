@@ -1,0 +1,20 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+node_modules/
+__pycache__/
+.pytest_cache/
+*.pyc
+# Never commit patient data, scans or exports
+scans/
+exports/
+*.xlsx
+*.csv
+.venv/
+.DS_Store

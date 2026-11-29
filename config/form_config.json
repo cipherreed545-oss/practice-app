@@ -1,0 +1,612 @@
+{
+ "title": "Ayurveda visit record",
+ "version": "1.0",
+ "formulary": [],
+ "sections": [
+  {
+   "id": "visit",
+   "title": "Visit",
+   "fields": [
+    {
+     "id": "patient_id",
+     "label": "Patient ID (code only, no name or phone)",
+     "type": "text",
+     "required": true
+    },
+    {
+     "id": "visit_date",
+     "label": "Visit date",
+     "type": "date",
+     "required": true
+    },
+    {
+     "id": "visit_type",
+     "label": "Visit type",
+     "type": "select",
+     "options": [
+      "First visit",
+      "Follow-up"
+     ],
+     "required": true
+    },
+    {
+     "id": "age",
+     "label": "Age (years)",
+     "type": "number",
+     "min": 0,
+     "max": 120
+    },
+    {
+     "id": "sex",
+     "label": "Sex",
+     "type": "select",
+     "options": [
+      "Female",
+      "Male",
+      "Other"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "complaints",
+   "title": "Complaints",
+   "fields": [
+    {
+     "id": "items",
+     "label": "Complaints",
+     "type": "rows",
+     "cols": [
+      {
+       "id": "complaint",
+       "label": "Complaint",
+       "type": "text"
+      },
+      {
+       "id": "duration",
+       "label": "Duration",
+       "type": "select",
+       "options": [
+        "Under 1 week",
+        "1-4 weeks",
+        "1-6 months",
+        "6-12 months",
+        "Over 1 year"
+       ]
+      },
+      {
+       "id": "severity",
+       "label": "Severity",
+       "type": "select",
+       "options": [
+        "Mild",
+        "Moderate",
+        "Severe"
+       ]
+      },
+      {
+       "id": "trend",
+       "label": "Since last visit",
+       "type": "select",
+       "options": [
+        "New",
+        "Improved",
+        "Same",
+        "Worse"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "notes",
+     "label": "Notes",
+     "type": "textarea"
+    }
+   ]
+  },
+  {
+   "id": "background",
+   "title": "Background",
+   "first_only": true,
+   "fields": [
+    {
+     "id": "occupation",
+     "label": "Occupation",
+     "type": "select",
+     "options": [
+      "Student",
+      "Service",
+      "Business",
+      "Homemaker",
+      "Manual labour",
+      "Retired",
+      "Other"
+     ]
+    },
+    {
+     "id": "work_environment",
+     "label": "Work environment",
+     "type": "multi",
+     "options": [
+      "Air-conditioned",
+      "Non-AC",
+      "Outdoor",
+      "Dusty or fumes",
+      "Desk or computer",
+      "Frequent travel"
+     ]
+    },
+    {
+     "id": "past_history",
+     "label": "Past history",
+     "type": "multi",
+     "options": [
+      "Diabetes",
+      "Hypertension",
+      "Asthma",
+      "Thyroid",
+      "Tuberculosis",
+      "Heart disease",
+      "Cancer",
+      "Skin disease",
+      "Surgery",
+      "Allergy",
+      "Other",
+      "None"
+     ]
+    },
+    {
+     "id": "family_history",
+     "label": "Family history",
+     "type": "multi",
+     "options": [
+      "Diabetes",
+      "Hypertension",
+      "Asthma",
+      "Thyroid",
+      "Tuberculosis",
+      "Heart disease",
+      "Cancer",
+      "Skin disease",
+      "Other",
+      "None"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lifestyle",
+   "title": "Diet and lifestyle",
+   "first_only": true,
+   "fields": [
+    {
+     "id": "diet_type",
+     "label": "Diet",
+     "type": "select",
+     "options": [
+      "Vegetarian",
+      "Eggetarian",
+      "Non-vegetarian"
+     ]
+    },
+    {
+     "id": "appetite",
+     "label": "Appetite",
+     "type": "select",
+     "options": [
+      "Good",
+      "Variable",
+      "Poor"
+     ]
+    },
+    {
+     "id": "tastes",
+     "label": "Preferred tastes",
+     "type": "multi",
+     "options": [
+      "Sweet",
+      "Sour",
+      "Salty",
+      "Pungent",
+      "Bitter",
+      "Astringent"
+     ]
+    },
+    {
+     "id": "tea_coffee_per_day",
+     "label": "Tea or coffee per day (cups)",
+     "type": "number",
+     "min": 0,
+     "max": 30
+    },
+    {
+     "id": "water_litres",
+     "label": "Water per day (litres)",
+     "type": "number",
+     "min": 0,
+     "max": 10
+    },
+    {
+     "id": "incompatible_food",
+     "label": "Incompatible food habits",
+     "type": "multi",
+     "options": [
+      "Milk with fish",
+      "Fruit salad",
+      "Milk with salty food",
+      "Curd at night",
+      "Ice cream or cold drinks",
+      "None"
+     ]
+    },
+    {
+     "id": "exercise",
+     "label": "Exercise",
+     "type": "select",
+     "options": [
+      "None",
+      "Occasional",
+      "Regular"
+     ]
+    },
+    {
+     "id": "habits",
+     "label": "Habits",
+     "type": "multi",
+     "options": [
+      "Tobacco",
+      "Alcohol",
+      "Smoking",
+      "None"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "physiology",
+   "title": "Digestion, sleep and mind",
+   "first_only": true,
+   "fields": [
+    {
+     "id": "bowel_per_day",
+     "label": "Bowel movements per day",
+     "type": "number",
+     "min": 0,
+     "max": 10
+    },
+    {
+     "id": "stool",
+     "label": "Stool",
+     "type": "select",
+     "options": [
+      "Hard",
+      "Normal",
+      "Loose",
+      "Sticky",
+      "Incomplete evacuation"
+     ]
+    },
+    {
+     "id": "thirst",
+     "label": "Thirst",
+     "type": "select",
+     "options": [
+      "Normal",
+      "Excess",
+      "Low"
+     ]
+    },
+    {
+     "id": "sweat",
+     "label": "Sweating",
+     "type": "select",
+     "options": [
+      "Normal",
+      "Excess",
+      "Low",
+      "Foul smell"
+     ]
+    },
+    {
+     "id": "sleep",
+     "label": "Sleep",
+     "type": "select",
+     "options": [
+      "Sound",
+      "Disturbed",
+      "Insomnia",
+      "Excess sleep"
+     ]
+    },
+    {
+     "id": "stress",
+     "label": "Stress level",
+     "type": "select",
+     "options": [
+      "None",
+      "Mild",
+      "Moderate",
+      "Severe"
+     ]
+    },
+    {
+     "id": "temperament",
+     "label": "Temperament",
+     "type": "multi",
+     "options": [
+      "Calm",
+      "Irritable",
+      "Anxious",
+      "Fearful",
+      "Jealous",
+      "Low mood"
+     ]
+    },
+    {
+     "id": "menstrual_cycle",
+     "label": "Menstrual cycle",
+     "type": "select",
+     "options": [
+      "Regular",
+      "Irregular",
+      "Absent",
+      "Not applicable"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "exam",
+   "title": "Examination",
+   "fields": [
+    {
+     "id": "bp_systolic",
+     "label": "BP systolic (mmHg)",
+     "type": "number",
+     "min": 50,
+     "max": 260
+    },
+    {
+     "id": "bp_diastolic",
+     "label": "BP diastolic (mmHg)",
+     "type": "number",
+     "min": 30,
+     "max": 160
+    },
+    {
+     "id": "weight_kg",
+     "label": "Weight (kg)",
+     "type": "number",
+     "min": 2,
+     "max": 300
+    },
+    {
+     "id": "height_cm",
+     "label": "Height (cm)",
+     "type": "number",
+     "min": 40,
+     "max": 230
+    },
+    {
+     "id": "nadi",
+     "label": "Pulse (nadi)",
+     "type": "multi",
+     "options": [
+      "Vata",
+      "Pitta",
+      "Kapha"
+     ]
+    },
+    {
+     "id": "tongue_coating",
+     "label": "Tongue coating",
+     "type": "select",
+     "options": [
+      "None",
+      "White",
+      "Yellow",
+      "Brown",
+      "Black spots"
+     ]
+    },
+    {
+     "id": "tongue_features",
+     "label": "Tongue features",
+     "type": "multi",
+     "options": [
+      "Dentate",
+      "Scalloped",
+      "Pale",
+      "Red",
+      "Cracked"
+     ]
+    },
+    {
+     "id": "chest",
+     "label": "Chest",
+     "type": "select",
+     "options": [
+      "Clear",
+      "Wheezing",
+      "Crepitations",
+      "Reduced air entry"
+     ]
+    },
+    {
+     "id": "abdomen",
+     "label": "Abdomen",
+     "type": "select",
+     "options": [
+      "Soft",
+      "Tender",
+      "Distended"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "assessment",
+   "title": "Assessment",
+   "fields": [
+    {
+     "id": "prakriti",
+     "label": "Prakriti",
+     "type": "multi",
+     "options": [
+      "Vata",
+      "Pitta",
+      "Kapha"
+     ]
+    },
+    {
+     "id": "agni",
+     "label": "Agni",
+     "type": "select",
+     "options": [
+      "Sama",
+      "Manda",
+      "Tikshna",
+      "Vishama"
+     ]
+    },
+    {
+     "id": "koshtha",
+     "label": "Koshtha",
+     "type": "select",
+     "options": [
+      "Mridu",
+      "Madhyama",
+      "Krura"
+     ]
+    },
+    {
+     "id": "ama",
+     "label": "Ama",
+     "type": "select",
+     "options": [
+      "Present",
+      "Absent"
+     ]
+    },
+    {
+     "id": "diagnosis",
+     "label": "Diagnosis",
+     "type": "textarea"
+    }
+   ]
+  },
+  {
+   "id": "prescription",
+   "title": "Prescription and advice",
+   "fields": [
+    {
+     "id": "items",
+     "label": "Medicines",
+     "type": "rows",
+     "cols": [
+      {
+       "id": "medicine",
+       "label": "Medicine",
+       "type": "text"
+      },
+      {
+       "id": "form",
+       "label": "Form",
+       "type": "select",
+       "options": [
+        "Churna",
+        "Vati or tablet",
+        "Kashaya",
+        "Syrup",
+        "Capsule",
+        "Ghrita",
+        "Taila",
+        "Bhasma",
+        "Other"
+       ]
+      },
+      {
+       "id": "dose",
+       "label": "Dose",
+       "type": "text"
+      },
+      {
+       "id": "frequency",
+       "label": "Frequency",
+       "type": "select",
+       "options": [
+        "Once daily",
+        "Twice daily",
+        "Three times daily",
+        "Four times daily",
+        "At bedtime",
+        "As needed"
+       ]
+      },
+      {
+       "id": "timing",
+       "label": "Timing",
+       "type": "select",
+       "options": [
+        "Before food",
+        "After food",
+        "Empty stomach",
+        "With food",
+        "Bedtime"
+       ]
+      },
+      {
+       "id": "anupana",
+       "label": "Taken with",
+       "type": "select",
+       "options": [
+        "Warm water",
+        "Honey",
+        "Milk",
+        "Ghee",
+        "Buttermilk",
+        "Ginger juice",
+        "Other"
+       ]
+      },
+      {
+       "id": "days",
+       "label": "Days",
+       "type": "number",
+       "min": 1,
+       "max": 365
+      }
+     ]
+    },
+    {
+     "id": "advice",
+     "label": "Advice",
+     "type": "multi",
+     "options": [
+      "Nasya",
+      "Steam inhalation",
+      "Dhumapana",
+      "Pranayama",
+      "Yoga",
+      "Avoid cold food",
+      "Avoid curd",
+      "Avoid incompatible food",
+      "Other"
+     ]
+    },
+    {
+     "id": "advice_notes",
+     "label": "Advice notes",
+     "type": "textarea"
+    },
+    {
+     "id": "next_visit_days",
+     "label": "Next visit after (days)",
+     "type": "number",
+     "min": 1,
+     "max": 365
+    }
+   ]
+  }
+ ]
+}

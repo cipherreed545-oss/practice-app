@@ -1,0 +1,39 @@
+# Project: multi-practice Ayurveda visit records
+
+First, read HANDOFF.md: it holds decisions and facts from the planning conversation that are not in the code. After each working session, append new decisions to its Decision log.
+
+## What this is
+A web app where independent Ayurvedic practices enter patient visit records (old records from paper scans, and new visits). Each practice's data must never be visible to another practice. Later phases add AI decision support (RAG with Claude), but not yet.
+
+## Stack
+- AWS Mumbai (ap-south-1): RDS PostgreSQL, Cognito, S3, ECS Fargate, CloudFront. See DEPLOYMENT.md. Row-level security is the isolation mechanism.
+- Frontend: static web app that talks only to our API; it never holds database credentials.
+- Form and validation come from one config: `ayurveda_form_config.json`. The JSON Schema (`ayurveda_visit_schema.json`) is generated from it. Never hand-edit the generated schema.
+
+## Layout
+`config/form_config.json` (source of truth) -> `scripts/build.py` -> `generated/` (never hand-edit). `db/bootstrap.sql` and `db/migrations/` (numbered, never edit an applied one). `tests/` must pass before every commit: `make check && make test`. `legacy/` is reference only.
+
+## Rules (always follow)
+1. Use plan mode first. Show the plan and wait for approval before editing.
+2. Make small changes. One feature per branch, with tests.
+3. Never put database credentials or AWS keys in frontend code or in Git. Secrets go in environment files that are git-ignored.
+4. All schema changes go in numbered migration files. Never edit the live database by hand.
+5. Every new table needs row-level security and a test proving that practice A cannot read or write practice B's rows.
+6. No real patient data in development, tests or screenshots. Use dummy records only.
+7. Do not store names, phone numbers or addresses outside `patient_identity`.
+8. Config changes must be additive (new fields or options). Old records keep the schema version they were saved under.
+9. UI text is in English. Use plain wording and sentence case.
+10. Do not delete records from the app. Use a status instead.
+
+## Roles
+admin, practitioner, data_entry. Only practitioners can verify a visit. Data entry operators cannot read `patient_identity`.
+
+## AI foundation rules (see AI_FOUNDATION.md)
+11. Store option codes, not display labels. Labels live in the config in English and Marathi.
+12. Keep the verbatim source text and the scan reference for every visit. Record provenance (`data_origin`).
+13. Data may leave the production database for AI use only through the `ai_eligible_*` views, after de-identification.
+14. Call any AI model only from the server-side gateway, never from the browser. Never send identity fields.
+15. Split training data by patient. The gold evaluation set is frozen and never used for training.
+16. Consent is per purpose and append-only. A withdrawal is a new row, never an edit.
+17. Synthetic data for training must not be generated with Claude unless Anthropic has confirmed in writing that this is allowed. Use rule-based generators defined with practitioners. Label synthetic data everywhere and never mix it into evaluation sets.
+18. Keep real patient data out of this repository, CI logs and every AI coding session. Staging and development use dummy data only.

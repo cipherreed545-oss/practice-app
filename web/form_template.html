@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ayurveda visit record</title>
+<style>
+:root{color-scheme:light;--bg:#f6f4ee;--sf:#fff;--tx:#1d2a24;--mu:#5d6b63;--ac:#2f6b4f;--ln:#d5d9d0;--wn:#9a3b2e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16201b;--sf:#1e2b25;--tx:#e8eee9;--mu:#9baba1;--ac:#6fc29a;--ln:#33443b;--wn:#e08a7b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16201b;--sf:#1e2b25;--tx:#e8eee9;--mu:#9baba1;--ac:#6fc29a;--ln:#33443b;--wn:#e08a7b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 "Source Serif 4",Georgia,serif}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:.5rem 0}p.n{color:var(--mu);margin:0 0 12px;font-size:.9rem}
+fieldset{background:var(--sf);border:1px solid var(--ln);border-radius:6px;margin:0 0 14px;padding:12px 14px}
+legend{font-weight:700;color:var(--ac);padding:0 6px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:.88rem;color:var(--mu);margin-bottom:6px}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:4px;padding:7px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ac)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{display:flex;gap:4px;align-items:center;border:1px solid var(--ln);border-radius:14px;padding:3px 10px;color:var(--tx);font-size:.88rem}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr)) auto;gap:6px;align-items:end;border-top:1px dashed var(--ln);padding-top:8px;margin-top:8px}
+button{cursor:pointer}.p{background:var(--ac);color:var(--bg);border-color:var(--ac);font-weight:700}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+textarea#out{width:100%;min-height:160px;box-sizing:border-box;font:12px/1.4 ui-monospace,Menlo,monospace}
+#msg{color:var(--wn);min-height:1.4em}
+</style></head><body><main>
+<h1>Ayurveda visit record</h1>
+<p class="n">Enter one visit at a time. Use a patient code, never a name, phone number or address. Records are kept in this browser only; copy them out before clearing it.</p>
+<datalist id="fm"></datalist><form id="form" onsubmit="return false"></form>
+<div class="bar"><button class="p" id="save">Save visit</button><button id="copy1">Copy this visit’s JSON</button><button id="copyall">Copy all saved visits</button><button id="clr">Clear form</button></div>
+<div id="msg"></div><span id="cnt" class="n"></span>
+<textarea id="out" readonly placeholder="JSON appears here after you save or copy"></textarea>
+</main><script>
+const C=__CONFIG__,$=s=>document.querySelector(s),KEY="ayu_visits_v1",S={};
+const ld=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
+const sv=a=>{try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}};
+const mk=(t,p)=>Object.assign(document.createElement(t),p||{});
+function ctl(f){const w=mk("div",{className:"f"});w.append(mk("span",{textContent:f.label+(f.required?" *":"")}));let i,get,t=f.type;
+if(t=="select"){i=mk("select",{innerHTML:'<option value="">-</option>'+f.options.map(o=>"<option>"+o+"</option>").join("")});get=()=>i.value||null}
+else if(t=="multi"){i=mk("div",{className:"chips"});f.options.forEach(o=>i.append(mk("label",{innerHTML:'<input type="checkbox" value="'+o+'"> '+o})));get=()=>[...i.querySelectorAll("input:checked")].map(x=>x.value)}
+else if(t=="textarea"){i=mk("textarea");get=()=>i.value.trim()||null}
+else{i=mk("input",{type:t=="number"?"number":t=="date"?"date":"text"});if(f.min!=null)i.min=f.min;if(f.max!=null)i.max=f.max;if(f.id=="medicine")i.setAttribute("list","fm");get=()=>t=="number"?(i.value===""?null:+i.value):(i.value.trim()||null)}
+w.append(i);const reset=()=>{if(t=="multi")i.querySelectorAll("input").forEach(x=>x.checked=false);else i.value=""};return{el:w,get,i,reset}}
+function rows(f){const d=mk("div"),box=mk("div");let rs=[];d.append(mk("b",{textContent:f.label}),box);
+const add=()=>{const r=mk("div",{className:"row"}),cs=f.cols.map(ctl);cs.forEach(c=>r.append(c.el));const x=mk("button",{type:"button",textContent:"Remove"});x.onclick=()=>{r.remove();rs=rs.filter(q=>q.r!==r)};r.append(x);box.append(r);rs.push({r,cs})};
+const b=mk("button",{type:"button",textContent:"Add "+f.label.toLowerCase().replace(/s$/,"")});b.onclick=add;d.append(b);add();
+return{el:d,add,get:()=>rs.map(q=>Object.fromEntries(f.cols.map((c,k)=>[c.id,q.cs[k].get()]))).filter(o=>Object.values(o).some(v=>v!=null&&!(Array.isArray(v)&&!v.length))),reset:()=>{box.innerHTML="";rs=[];add()}}}
+C.sections.forEach(s=>{const fs=mk("fieldset",{innerHTML:"<legend>"+s.title+"</legend>"});if(s.first_only)fs.dataset.first=1;const g=mk("div",{className:"g"});fs.append(g);
+S[s.id]=s.fields.map(f=>{const c=f.type=="rows"?rows(f):ctl(f);(["multi","textarea","rows"].includes(f.type)?fs:g).append(c.el);return[f,c]});$("#form").append(fs)});
+$("#fm").innerHTML=C.formulary.map(m=>'<option value="'+m+'">').join("");
+const vt=S.visit.find(([f])=>f.id=="visit_type")[1];
+const tog=()=>document.querySelectorAll("[data-first]").forEach(e=>e.hidden=vt.get()=="Follow-up");vt.i.onchange=tog;
+function rec(){const r={schema_version:C.version};for(const[k,v]of Object.entries(S)){const o={};v.forEach(([f,c])=>o[f.id]=c.get());k=="visit"?Object.assign(r,o):r[k]=o}
+if(r.visit_type=="Follow-up")C.sections.filter(s=>s.first_only).forEach(s=>delete r[s.id]);return r}
+const show=x=>{$("#out").value=JSON.stringify(x,null,2)},cp=async()=>{try{await navigator.clipboard.writeText($("#out").value);$("#msg").style.color="var(--ac)";$("#msg").textContent="Copied."}catch(e){$("#out").select();$("#msg").textContent="Select the text above and copy it manually."}};
+const cnt=()=>$("#cnt").textContent=ld().length+" visit(s) saved in this browser.";cnt();
+$("#save").onclick=()=>{const r=rec();$("#msg").style.color="var(--wn)";if(!r.patient_id||!r.visit_date||!r.visit_type){$("#msg").textContent="Patient ID, visit date and visit type are required.";return}
+const a=ld();a.push(r);sv(a);show(r);cnt();$("#msg").style.color="var(--ac)";$("#msg").textContent="Saved. Copy the JSON if you need it elsewhere."};
+$("#copy1").onclick=()=>{show(rec());cp()};$("#copyall").onclick=()=>{show(ld());cp()};
+$("#clr").onclick=()=>{Object.values(S).flat().forEach(([f,c])=>c.reset());tog();$("#out").value="";$("#msg").textContent=""};
+</script></body></html>
