@@ -10,10 +10,13 @@ interface Props {
   data: VisitData;
   visitType: string;
   readOnly?: boolean;
+  /** The practice's medicine names, suggested in the Medicine box. */
+  medicines?: string[];
   onChange: (data: VisitData) => void;
 }
 
-export function VisitForm({ config, data, visitType, readOnly = false, onChange }: Props) {
+export function VisitForm({ config, data, visitType, readOnly = false, medicines, onChange }: Props) {
+  const suggestions = medicines ?? config.formulary;
   const sections = config.sections.filter((s) => !(s.first_only && visitType === 'follow_up'));
   return (
     <div className="visit-form">
@@ -35,7 +38,7 @@ export function VisitForm({ config, data, visitType, readOnly = false, onChange 
             </legend>
             <div className="grid">
               {fields.map((f) => (
-                <FieldInput key={f.id} field={f} value={values[f.id]} formulary={config.formulary} onChange={(v) => set(f.id, v)} name={`${s.id}.${f.id}`} />
+                <FieldInput key={f.id} field={f} value={values[f.id]} formulary={suggestions} onChange={(v) => set(f.id, v)} name={`${s.id}.${f.id}`} />
               ))}
             </div>
           </fieldset>
@@ -143,7 +146,7 @@ function RowsInput({ field: f, value, formulary, onChange, name }: { field: Form
   return (
     <div className="field wide rows" role="group" aria-label={f.label}>
       <span>{f.label}</span>
-      {formulary.length > 0 && (
+      {formulary.length > 0 && (f.cols ?? []).some((c) => c.id === 'medicine') && (
         <datalist id={listId}>
           {formulary.map((m) => <option key={m} value={m} />)}
         </datalist>

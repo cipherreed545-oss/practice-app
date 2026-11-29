@@ -1,0 +1,11 @@
+{
+ "_about": "Consent notice versions that can be chosen when recording consent. The notice wording itself is the lawyer's (HANDOFF open item 4). Add new versions; never remove or rename one, because recorded consents keep the version they were given under. Set current to false for versions that should no longer be offered.",
+ "notices": [
+  {
+   "version": "draft-2026-11",
+   "label": "Draft notice, November 2026 (not yet approved by a lawyer)",
+   "draft": true,
+   "current": true
+  }
+ ]
+}

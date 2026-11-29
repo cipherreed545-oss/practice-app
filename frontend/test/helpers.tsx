@@ -27,6 +27,8 @@ function defaultRoute(method: string, path: string): Reply | undefined {
   if (path === '/api/dev/accounts') return { status: 404, body: { error: 'Not found.' } };   // sign-in keeps its fixed list
   if (path.endsWith('/staff')) return { body: { staff: STAFF } };
   if (/\/patients\/[^/]+\/scans$/.test(path)) return { body: { scans: [] } };
+  if (/\/patients\/[^/]+\/consents$/.test(path)) return { body: { current: [], history: [] } };
+  if (/\/formulary$/.test(path)) return { body: { medicines: [] } };
   return undefined;
 }
 

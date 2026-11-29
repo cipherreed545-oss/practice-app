@@ -133,7 +133,7 @@ describe('adding a patient', () => {
     await userEvent.type(await screen.findByLabelText('New patient code'), 'p099');
     await userEvent.click(screen.getByRole('button', { name: 'Add patient' }));
     expect(await screen.findByRole('heading', { name: 'Patient P099' })).toBeInTheDocument();
-    expect(screen.getByText('No consent recorded yet.')).toBeInTheDocument();
+    expect(await screen.findAllByText('Not asked yet')).toHaveLength(4);   // one per consent purpose
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ code: 'p099' });
   });
 

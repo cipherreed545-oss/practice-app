@@ -6,6 +6,7 @@ import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 import type { NoticeState } from './VisitPage.tsx';
 import { ScanPages } from '../scans.tsx';
+import { ConsentSection } from '../ConsentSection.tsx';
 
 /** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
 export function Notice({ state }: { state: unknown }) {
@@ -26,12 +27,6 @@ export function Notice({ state }: { state: unknown }) {
   );
 }
 
-const PURPOSE_LABELS: Record<string, string> = {
-  care_record: 'Keeping a care record',
-  ai_decision_support: 'AI decision support',
-  ai_model_training: 'Training our own AI model',
-  pooled_training: 'Pooled training across practices',
-};
 
 export function PatientPage() {
   const { practice, loading } = useCurrentPractice();
@@ -70,20 +65,7 @@ export function PatientPage() {
 
       <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={practice.role !== 'data_entry'} />
 
-      <section className="card">
-        <h2>Consent</h2>
-        {p.consents.length === 0 ? (
-          <p>No consent recorded yet.</p>
-        ) : (
-          <ul>
-            {p.consents.map((c) => (
-              <li key={c.purpose}>
-                {PURPOSE_LABELS[c.purpose] ?? c.purpose}: {c.status === 'given' ? 'given' : 'withdrawn'} ({formatDate(c.recordedAt)})
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <ConsentSection orgId={practice.id} patientId={p.id} canRecord={practice.role !== 'data_entry'} />
     </main>
   );
 }

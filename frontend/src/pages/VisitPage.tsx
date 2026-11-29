@@ -10,6 +10,7 @@ import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 import { VisitForm } from '../VisitForm.tsx';
 import { ScanViewer, pageReference, useScans } from '../scans.tsx';
+import { useMedicines } from './MedicinesPage.tsx';
 
 /** Passed to the page we return to after saving, so it can say what happened. */
 export interface NoticeState {
@@ -92,6 +93,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const queryClient = useQueryClient();
   const nameOf = useNames(orgId);
   const scans = useScans(orgId, patient.id);
+  const medicines = useMedicines(orgId);
 
   const initial = {
     visitDate: existing?.visitDate ?? (mode === 'new' ? todayLocal() : ''),
@@ -307,7 +309,8 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
             </fieldset>
           )}
 
-          <VisitForm config={config} data={data} visitType={visitType} readOnly={readOnly} onChange={setData} />
+          <VisitForm config={config} data={data} visitType={visitType} readOnly={readOnly} onChange={setData}
+            medicines={medicines.data?.map((m) => m.name)} />
 
           {existing && existing.reviews.length > 0 && (
             <section className="card" aria-label="Review history">
