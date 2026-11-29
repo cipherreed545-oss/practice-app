@@ -29,4 +29,9 @@ insert into patients(id, org_id, code) values
   ('a2000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-00000000000a', 'P002'),
   ('b2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'P001');
 
+-- Identity rows exist so tests can prove the API never returns them. Obviously fake values only.
+insert into patient_identity(patient_id, org_id, full_name, phone, address) values
+  ('a2000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'Dummy Person A1', 'DUMMY-PHONE', 'Dummy address A'),
+  ('b2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'Dummy Person B1', 'DUMMY-PHONE', 'Dummy address B');
+
 set session_replication_role = default;

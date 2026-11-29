@@ -9,9 +9,18 @@ Phase 1 (foundation) is done:
 - Automated tests prove practice isolation, role rules, no deletion, append-only consent and the AI eligibility gate.
 
 Phase 2 (core app) is in progress:
-- API skeleton (TypeScript, Fastify): token checking for Cognito, a development login for local use, `GET /api/me`, and one transaction per request that sets `app.user_id`. 34 API tests.
+- API skeleton (TypeScript, Fastify): token checking for Cognito, a development login for local use, `GET /api/me`, and one transaction per request that sets `app.user_id`.
+- Patients API: list and search by code, add a patient, view one patient, and consent by purpose (recorded by practitioners and admins only). Another practice's records answer "Not found."
 
-Not built yet: patients, visits and timeline endpoints, the web app, scans, admin screens. They are Phases 2 to 5.
+| Endpoint | What it does |
+|---|---|
+| `GET /api/practices/:orgId/patients?code=&after=&limit=` | Patients by code (prefix search, pages of up to 200) |
+| `POST /api/practices/:orgId/patients` | Add a patient: `{"code": "P001"}` (letters and numbers, at least one number) |
+| `GET /api/practices/:orgId/patients/:patientId` | One patient with current consent per purpose |
+| `GET /api/practices/:orgId/patients/:patientId/consents` | Current consent and the full history |
+| `POST /api/practices/:orgId/patients/:patientId/consents` | Record consent or a withdrawal (practitioners and admins) |
+
+Not built yet: visits and timeline endpoints, the web app, scans, admin screens. They are Phases 2 to 5.
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
