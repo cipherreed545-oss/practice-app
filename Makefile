@@ -1,4 +1,4 @@
-.PHONY: build check test db-start db-stop migrate dev-db api web release-form node-version
+.PHONY: build check test e2e db-start db-stop migrate dev-db api web release-form node-version
 
 # Use the project virtual environment (.venv) when it exists, otherwise the system python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),$(abspath .venv/bin/python),python3)
@@ -28,6 +28,9 @@ db-stop:
 
 migrate:          ## apply migrations as the migration role; set PGHOST, PGDATABASE, PGUSER first
 	$(PYTHON) scripts/migrate.py
+
+e2e: node-version     ## browser test of the whole app (own database practice_e2e, ports 3100 and 5174)
+	PYTHON=$(PYTHON) npm run e2e
 
 dev-db:           ## rebuild the local practice_dev database with dummy data
 	PYTHON=$(PYTHON) bash scripts/dev_db.sh

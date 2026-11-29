@@ -18,7 +18,7 @@ Done when: one command rebuilds the schema and form; isolation tests pass agains
 Prompt: "Read AI_FOUNDATION.md and migrations_draft/002_ai_foundation.sql. Plan these changes: convert the form config options to stable codes with English and Marathi labels (schema version 2.0), add the draft migration with isolation tests, store verbatim source text and provenance with each visit, add per-purpose consent capture to the patient screen, and add the practice AI settings (changed only by the platform owner). Review the draft SQL critically and fix any problems."
 Done when: consent purposes are captured, options are saved as codes, and tests prove the eligibility view returns only verified, consented, allowed records.
 
-## Phase 2: Core app
+## Phase 2: Core app (BUILT: see README; the browser test in `e2e/` proves the "Done when")
 Prompt: "Implement sign-in, practice selection, patient list by code, config-driven visit entry (first visit and follow-up), and a visit timeline per patient. Include the historical entry mode."
 Done when: an operator can enter a patient's old visits in date order and see the timeline.
 

@@ -9,7 +9,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:3000' },
+    // API_URL lets the end-to-end tests point at their own API; normally the local API on port 3000.
+    proxy: { '/api': process.env.API_URL ?? 'http://127.0.0.1:3000' },
   },
   build: { sourcemap: false },
   test: {

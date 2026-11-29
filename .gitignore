@@ -19,3 +19,5 @@ exports/
 .venv/
 .DS_Store
 dist/
+test-results/
+playwright-report/
