@@ -26,13 +26,20 @@ fi
 
 case "${1:-}" in
   start)
+    if [ -f "$DIR/data/PG_VERSION" ] && ${RUN[@]+"${RUN[@]}"} "$BIN/pg_ctl" -D "$DIR/data" status >/dev/null 2>&1; then
+      echo "OK: the local database is already running. Nothing to do."
+      echo "Next: make dev-db (fresh dummy data), then make api, and make web in a second terminal."
+      exit 0
+    fi
     mkdir -p "$DIR"; chown -R "$(${RUN[@]+"${RUN[@]}"} id -un)" "$DIR" 2>/dev/null || true
     if [ ! -f "$DIR/data/PG_VERSION" ]; then
       ${RUN[@]+"${RUN[@]}"} "$BIN/initdb" -D "$DIR/data" -U postgres --auth=trust >/dev/null
     fi
     ${RUN[@]+"${RUN[@]}"} "$BIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" \
       -l "$DIR/log" -w start >/dev/null
-    echo "PostgreSQL running. export PGHOST=$DIR PGPORT=$PORT PGUSER=postgres"
+    echo "OK: the local database is running."
+    echo "If this terminal did not load .env, run: export PGHOST=$DIR PGPORT=$PORT PGUSER=postgres"
+    echo "Next: make dev-db (fresh dummy data), then make api, and make web in a second terminal."
     ;;
   stop)
     ${RUN[@]+"${RUN[@]}"} "$BIN/pg_ctl" -D "$DIR/data" -m fast stop >/dev/null || true

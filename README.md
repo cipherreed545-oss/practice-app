@@ -68,7 +68,7 @@ make db-stop
 Needs Node 24 (`nvm install 24 && nvm use`; the version is in `.nvmrc`).
 ```bash
 npm ci                                 # install packages
-make db-start                          # and export the PG* variables it prints
+make db-start                          # safe to run again; export the PG* variables it prints (VS Code terminals load them from .env)
 make dev-db                            # rebuild practice_dev with dummy data
 cp .env.example .env                   # local settings: APP_ENV=local, AUTH_MODE=dev
 make api                               # API on http://127.0.0.1:3000
