@@ -4,7 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { QueueEntry, ReviewQueue, StaffList, Visit } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, requireRole, type PracticeContext } from '../practice.ts';
+import { inPractice, logAccess, requireRole, type PracticeContext } from '../practice.ts';
 import { practiceParams, uuid } from './schemas.ts';
 import { LATEST_REVIEWS_SQL, loadVisit, sentBackFrom, sentBackSchema, visitResponse, type LatestReview } from './visits.ts';
 
@@ -76,6 +76,7 @@ export async function reviewRoutes(app: FastifyInstance) {
         const rows = r.rows.slice(0, limit);
         const latest = await ctx.tx.query<LatestReview>(LATEST_REVIEWS_SQL, [ctx.orgId, rows.map((v) => v.id)]);
         const byVisit = new Map(latest.rows.map((x) => [x.visitId, x]));
+        await logAccess(ctx, 'review_queue', { count: rows.length });
         return {
           waiting: total.rows[0]!.n,
           visits: rows.map((v) => ({ ...v, sentBack: sentBackFrom(byVisit.get(v.id), 'draft') })),

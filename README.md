@@ -73,7 +73,14 @@ Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.t
 | `GET` / `PUT /api/practices/:orgId/patients/:patientId/identity` | Read or save name, phone and address (practitioners and admins) |
 | `GET /api/practices/:orgId/identity-search?name=` | Find patients by any part of their name (practitioners and admins) |
 
-Not built yet: Phase 6 (security review, multi-factor sign-in, logging of record views), Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
+Phase 6 (security) is in progress:
+- Access log: every view of a patient's records (patient page, timeline, visit, identity details, name search, scanned pages, consent) and of the people list, review queue and the log itself is recorded, add-only, in the same transaction as the read. Search words are never stored. Admins see their practice's log on the "Access log" page and, on each patient page, who has viewed that patient.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/practices/:orgId/access-log?userId=&patientId=&before=&limit=` | Views of records, newest first (admins only) |
+
+Not built yet: the rest of Phase 6 (security headers, automatic sign-out, request limits, package and secret checks, multi-factor sign-in, the security documents), Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout

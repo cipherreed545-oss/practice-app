@@ -9,7 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Scan, ScanList } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
 import { MAX_IMAGE_BYTES, cleanImage } from '../images.ts';
-import { inPractice, requirePatient, type PracticeContext } from '../practice.ts';
+import { inPractice, logAccess, requirePatient, type PracticeContext } from '../practice.ts';
 import type { Storage } from '../storage.ts';
 import { patientParams, uuid } from './schemas.ts';
 
@@ -112,6 +112,7 @@ export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage 
             order by s.page_number nulls last, s.uploaded_at, s.id`,
           [ctx.orgId, request.params.patientId, request.query.includeWithdrawn ?? false],
         );
+        await logAccess(ctx, 'scans', { patientId: request.params.patientId, count: r.rows.length });
         return { scans: r.rows };
       }),
   );
@@ -121,8 +122,8 @@ export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage 
     { schema: { params: scanParams } },
     async (request, reply) => {
       const found = await inPractice(request, request.params.orgId, async (ctx) => {
-        const r = await ctx.tx.query<{ key: string; type: string; identity: boolean }>(
-          'select object_key as key, content_type as type, is_identity_page as identity from scans where id = $1 and org_id = $2',
+        const r = await ctx.tx.query<{ key: string; type: string; identity: boolean; patientId: string }>(
+          'select object_key as key, content_type as type, is_identity_page as identity, patient_id as "patientId" from scans where id = $1 and org_id = $2',
           [request.params.scanId, ctx.orgId],
         );
         const row = r.rows[0];
@@ -130,6 +131,7 @@ export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage 
         if (row.identity && !CAN_SEE_IDENTITY.includes(ctx.role)) {
           throw new HttpError(403, 'Identity pages can be opened by practitioners and admins only.');
         }
+        await logAccess(ctx, 'scan_image', { patientId: row.patientId, objectId: request.params.scanId });
         return row;
       });
       const body = await storage.get(found.key);   // after the transaction: do not hold it open while sending

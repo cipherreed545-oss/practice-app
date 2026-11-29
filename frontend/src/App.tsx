@@ -10,6 +10,7 @@ import { ExistingVisitPage, NewVisitPage } from './pages/VisitPage.tsx';
 import { ReviewQueuePage } from './pages/ReviewQueuePage.tsx';
 import { PeoplePage } from './pages/PeoplePage.tsx';
 import { MedicinesPage } from './pages/MedicinesPage.tsx';
+import { AccessLogPage } from './pages/AccessLogPage.tsx';
 import { NotFound } from './ui.tsx';
 
 export function App() {
@@ -24,6 +25,7 @@ export function App() {
       <Route path="/practices/:orgId/review" element={<SignedIn><ReviewQueuePage /></SignedIn>} />
       <Route path="/practices/:orgId/people" element={<SignedIn><PeoplePage /></SignedIn>} />
       <Route path="/practices/:orgId/medicines" element={<SignedIn><MedicinesPage /></SignedIn>} />
+      <Route path="/practices/:orgId/access-log" element={<SignedIn><AccessLogPage /></SignedIn>} />
       <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
     </Routes>
   );
@@ -65,6 +67,7 @@ function Header() {
       )}
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
       {practice?.role === 'admin' && <Link to={`/practices/${practice.id}/people`}>People</Link>}
+      {practice?.role === 'admin' && <Link to={`/practices/${practice.id}/access-log`}>Access log</Link>}
       <span className="spacer" />
       {me.data?.email && <span className="muted">{me.data.email}</span>}
       <button

@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ConsentRecord, PatientDetail, PatientList, PatientSummary } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
-import { inPractice, type PracticeContext } from '../practice.ts';
+import { inPractice, logAccess, type PracticeContext } from '../practice.ts';
 import { IDENTITY_ROLES } from './identity.ts';
 import { consentRecord, patientParams, patientSummary, practiceParams } from './schemas.ts';
 
@@ -143,6 +143,7 @@ export async function patientRoutes(app: FastifyInstance) {
         ]);
         const patient = forRole(ctx, r.rows)[0];
         if (!patient) throw notFound();
+        await logAccess(ctx, 'patient', { patientId: patient.id });
         const consents = await tx.query<ConsentRecord>(CURRENT_CONSENTS_SQL, [orgId, patient.id]);
         return { ...patient, consents: consents.rows };
       }),

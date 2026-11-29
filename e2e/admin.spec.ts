@@ -69,8 +69,16 @@ test('people, identity details and consent, end to end', async ({ page }) => {
   expect(direct.body).not.toContain(PATIENT_NAME);
   await signOut(page);
 
-  // The admin removes the practitioner, who is locked out at once.
+  // The admin sees who viewed the patient's identity details (Phase 6 access log)...
   await signInAs(page, 'Practice A admin');
+  await page.goto(patientUrl);
+  const views = page.getByRole('region', { name: 'Who has viewed this patient' });
+  const practitionerRow = views.getByRole('row', { name: new RegExp(NAME.replace(/[()]/g, '\\$&')) });
+  await expect(practitionerRow).toContainText('Yes');   // they saw the name, phone and address
+  await expect(views.getByRole('row', { name: /Data entry A \(dummy\)/ })).toContainText('No');
+  await expect(views).not.toContainText(PATIENT_NAME);
+
+  // ...then removes the practitioner, who is locked out at once.
   await page.getByRole('link', { name: 'People' }).click();
   await page.getByRole('button', { name: `Remove ${NAME}` }).click();
   await page.getByRole('button', { name: 'Yes, remove' }).click();
