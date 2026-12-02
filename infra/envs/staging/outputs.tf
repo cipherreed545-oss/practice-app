@@ -38,3 +38,19 @@ output "database_secret_arns" {
 output "scans_bucket" {
   value = module.scans.bucket
 }
+
+output "cognito_user_pool_id" {
+  value = module.signin.user_pool_id
+}
+
+output "cognito_client_id" {
+  value = module.signin.client_id
+}
+
+output "cognito_signin_domain" {
+  value = module.signin.signin_domain
+}
+
+output "api_signin_policy_arn" {
+  value = module.signin.api_policy_arn
+}

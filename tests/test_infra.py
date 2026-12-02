@@ -120,3 +120,58 @@ def test_the_scans_bucket_refuses_anything_but_https_and_our_encryption():
     assert re.search(r'variable\s*=\s*"aws:SecureTransport"\s*\n\s*values\s*=\s*\["false"\]', SCANS)
     assert re.search(r'variable\s*=\s*"s3:TlsVersion"', SCANS)
     assert '"s3:x-amz-server-side-encryption-aws-kms-key-id"' in SCANS
+
+
+# ---- sign-in (step 7.4, security review F2, F9, F17) ----------------------------------------------
+
+SIGNIN = (INFRA / "modules" / "signin" / "main.tf").read_text(encoding="utf-8")
+
+
+def _block(text, header):
+    """The body of the first block starting with this header, braces balanced."""
+    start = text.index(header)
+    i = text.index("{", start)
+    depth = 0
+    for j in range(i, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[j], 0)
+        if depth == 0:
+            return text[i:j + 1]
+    raise AssertionError(f"unbalanced block: {header}")
+
+
+POOL = _block(SIGNIN, 'resource "aws_cognito_user_pool" "this"')
+CLIENT = _block(SIGNIN, 'resource "aws_cognito_user_pool_client" "web"')
+
+
+def test_everyone_needs_an_authenticator_app_and_nobody_signs_themselves_up():
+    assert re.search(r'mfa_configuration\s*=\s*"ON"', POOL)          # what the API checks at start-up
+    assert re.search(r"software_token_mfa_configuration\s*\{\s*enabled\s*=\s*true", POOL)
+    assert "sms_configuration" not in POOL and "sms_authentication_message" not in POOL
+    assert re.search(r"allow_admin_create_user_only\s*=\s*true", POOL)
+    assert re.search(r'deletion_protection\s*=\s*"ACTIVE"', POOL)
+
+
+def test_sign_ins_are_short_and_can_be_revoked():
+    assert re.search(r"access_token_validity\s*=\s*15\b", CLIENT)
+    assert re.search(r"id_token_validity\s*=\s*15\b", CLIENT)
+    assert re.search(r"refresh_token_validity\s*=\s*12\b", CLIENT)
+    assert re.search(r'access_token\s*=\s*"minutes"', CLIENT)
+    assert re.search(r'refresh_token\s*=\s*"hours"', CLIENT)
+    assert re.search(r"enable_token_revocation\s*=\s*true", CLIENT)
+    assert re.search(r'prevent_user_existence_errors\s*=\s*"ENABLED"', CLIENT)
+
+
+def test_the_web_app_has_no_secret_and_signs_in_only_with_the_code_flow():
+    assert re.search(r"generate_secret\s*=\s*false", CLIENT)
+    assert re.search(r'allowed_oauth_flows\s*=\s*\["code"\]', CLIENT)
+    assert re.search(r'explicit_auth_flows\s*=\s*\["ALLOW_REFRESH_TOKEN_AUTH"\]', CLIENT)
+
+
+def test_the_api_may_only_manage_people_in_this_pool():
+    doc = _block(SIGNIN, 'data "aws_iam_policy_document" "api"')
+    actions = set(re.findall(r'"(cognito-idp:[A-Za-z]+)"', doc))
+    assert actions == {f"cognito-idp:{a}" for a in (
+        "AdminCreateUser", "AdminGetUser", "ListUsers", "AdminDisableUser", "AdminEnableUser",
+        "AdminUserGlobalSignOut", "DescribeUserPool")}, actions
+    assert re.search(r"resources\s*=\s*\[aws_cognito_user_pool\.this\.arn\]", doc)
+    assert "*" not in re.sub(r'"cognito-idp:[A-Za-z]+"', "", doc)
