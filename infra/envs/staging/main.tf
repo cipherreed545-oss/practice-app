@@ -4,7 +4,8 @@
 terraform {
   required_version = "~> 1.17.0"
   required_providers {
-    aws = { source = "hashicorp/aws", version = "~> 6.74" }
+    aws    = { source = "hashicorp/aws", version = "~> 6.74" }
+    random = { source = "hashicorp/random", version = "~> 3.9" }
   }
   # The bucket name is given at `terraform init` (see infra/README.md), never written here.
   backend "s3" {
@@ -46,4 +47,22 @@ module "network" {
   # Dummy data only: keep network logs for 30 days instead of the one-year production default.
   flow_log_retention_days = 30
   # Interface endpoints are left off in staging to save money; production turns them on.
+}
+
+module "database" {
+  source               = "../../modules/database"
+  name                 = local.name
+  vpc_id               = module.network.vpc_id
+  isolated_subnet_ids  = module.network.isolated_subnet_ids
+  database_kms_key_arn = module.kms.key_arns["database"]
+  logs_kms_key_arn     = module.kms.key_arns["logs"]
+  # Dummy data only: the smallest size, one zone, logs kept 30 days. Nobody can connect yet;
+  # the API's security group is added in step 7.5.
+  log_retention_days = 30
+}
+
+module "scans" {
+  source              = "../../modules/scan_bucket"
+  env                 = "staging"
+  storage_kms_key_arn = module.kms.key_arns["storage"]
 }
