@@ -78,6 +78,14 @@ export async function peopleRoutes(app: FastifyInstance, opts: { idp: IdentityPr
       // Check the caller is an admin here before creating any sign-in account.
       await inPractice(request, request.params.orgId, async (ctx) => requireRole(ctx, ['admin'], ADMINS_ONLY));
       const userId = await opts.idp.createUser(email);
+      // Someone removed from every practice had their account turned off; turn it back on first, so
+      // that if this fails nothing has changed yet and adding them again simply retries.
+      try {
+        await opts.idp.enableUser(userId);
+      } catch (err) {
+        request.log.error({ err }, 'could not turn the sign-in account on');
+        throw new HttpError(502, 'Their sign-in account could not be turned on, so they were not added. Try again.');
+      }
       const created = await inPractice(request, request.params.orgId, async (ctx) => {
         await ctx.tx.query('select invite_member($1, $2, $3, $4, $5)', [ctx.orgId, userId, email, name, request.body.role]);
         return member(ctx, userId);
@@ -112,14 +120,31 @@ export async function peopleRoutes(app: FastifyInstance, opts: { idp: IdentityPr
   );
 
   // Removing keeps the record (rule 10): the membership is marked removed and access ends at once.
+  // If the person has no practice left, their sign-in account is then turned off and signed out
+  // everywhere (security review F17). Removing someone already removed repeats only that last step,
+  // so an admin can retry when the sign-in service could not be reached.
   app.post<{ Params: { orgId: string; userId: string } }>(
     '/api/practices/:orgId/members/:userId/remove',
     { schema: { params: memberParams, response: { 200: memberSchema } } },
-    (request) =>
-      inPractice(request, request.params.orgId, async (ctx) => {
+    async (request) => {
+      const { orgId, userId } = request.params;
+      const { removed, stillNeeded } = await inPractice(request, orgId, async (ctx) => {
         requireRole(ctx, ['admin'], ADMINS_ONLY);
-        await ctx.tx.query('select remove_member($1, $2)', [ctx.orgId, request.params.userId]);
-        return member(ctx, request.params.userId);
-      }),
+        if ((await member(ctx, userId)).status === 'active') {
+          await ctx.tx.query('select remove_member($1, $2)', [ctx.orgId, userId]);
+        }
+        const r = await ctx.tx.query<{ needed: boolean }>('select signin_still_needed($1, $2) as needed', [ctx.orgId, userId]);
+        return { removed: await member(ctx, userId), stillNeeded: r.rows[0]!.needed };
+      });
+      if (!stillNeeded) {
+        try {
+          await opts.idp.disableUser(userId);
+        } catch (err) {
+          request.log.error({ err }, 'could not turn the sign-in account off');
+          throw new HttpError(502, 'Removed from the practice, but their sign-in account could not be turned off. Try removing them again.');
+        }
+      }
+      return removed;
+    },
   );
 }

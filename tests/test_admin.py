@@ -220,3 +220,35 @@ def test_medicine_list_changes_are_audited():
     assert scalar("a_admin", f"select user_id || '|' || action from audit_log where table_name='formulary' order by id desc limit 1;") \
         == f"{uid('a_pract')}|INSERT"
     assert scalar("b_admin", "select count(*) from audit_log where table_name='formulary';") == "0"
+
+
+# ---- sign-in accounts after removal (migration 010, security review F17) -------------------------
+
+def test_a_removed_one_practice_person_no_longer_needs_their_sign_in():
+    gone = invite(role="data_entry", name="Leaver 010 (dummy)")
+    c_admin(f"select remove_member('{ORG_C}','{gone}');")
+    assert c_admin(f"select signin_still_needed('{ORG_C}','{gone}');") == "f"
+
+
+def test_someone_still_active_in_another_practice_keeps_it():
+    both = invite(name="Two practices 010 (dummy)")
+    scalar("b_admin", f"select invite_member('{ORG_B}','{both}','{both[:8]}@example.test','Also in B (dummy)','data_entry');")
+    c_admin(f"select remove_member('{ORG_C}','{both}');")
+    assert c_admin(f"select signin_still_needed('{ORG_C}','{both}');") == "t"
+    # Once B removes them too, nothing needs the account.
+    scalar("b_admin", f"select remove_member('{ORG_B}','{both}');")
+    assert scalar("b_admin", f"select signin_still_needed('{ORG_B}','{both}');") == "f"
+
+
+def test_only_an_admin_of_the_removing_practice_may_ask_and_only_about_removed_people():
+    gone = invite(role="data_entry", name="Leaver 010b (dummy)")
+    # Still active: refused, so the function cannot be used to look people up.
+    c_fail(f"select signin_still_needed('{ORG_C}','{gone}');", "Only someone removed from this practice")
+    c_admin(f"select remove_member('{ORG_C}','{gone}');")
+    # Not an admin of C.
+    c_fail(f"select signin_still_needed('{ORG_C}','{gone}');", "Only an admin", user=C_PRACT)
+    # Practice B's admin asking about C's person: refused, under B's name or C's.
+    must_fail("b_admin", f"select signin_still_needed('{ORG_B}','{gone}');", "Only someone removed")
+    must_fail("b_admin", f"select signin_still_needed('{ORG_C}','{gone}');", "Only an admin")
+    # Nobody may ask about someone never in their practice.
+    must_fail("a_admin", f"select signin_still_needed('{ORG_A}','{uid('b_entry')}');", "Only someone removed")

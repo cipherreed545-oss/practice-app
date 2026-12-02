@@ -59,7 +59,7 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 | F14 | Medium | Database | The API's database connection does not require TLS (encryption in transit) | **Code done** (December 2026): in staging and production the API refuses to start without `APP_DB_CA_FILE`, and connects with TLS checking the certificate and server name (the image carries AWS's RDS certificates); a test proves it refuses a server without TLS. **Open, Phase 7.3:** set `rds.force_ssl` on the database |
 | F15 | Medium | Storage | Scan uploads rely on the bucket's default encryption; nothing in code requires it | **Open, Phase 7:** bucket policy denying unencrypted and non-TLS requests; KMS key; versioning; block public access; access only from the API's role |
 | F16 | Medium | Database | Five owner-only policies (migrations 004, 006, 007) allowed "any role except `practice_app`", so a future role given grants (for example for AI datasets) would have passed them | **Fixed** (migration 009): they now allow only the table owner, whose name is read when the migration runs. `tests/test_owner_policies.py` proves a new role with grants sees and writes nothing; a catalog test stops the old pattern returning |
-| F17 | Medium | Accounts | Removing a person ends access in the app, but their Cognito account stays active | **Open, Phase 7:** removing a person also disables the Cognito account and signs them out everywhere |
+| F17 | Medium | Accounts | Removing a person ends access in the app, but their Cognito account stays active | **Code done** (December 2026, migration 010): when the person has no active practice left, removing them turns off their sign-in account and signs it out everywhere (which also ends refresh tokens); someone still working at another practice keeps it, and the database answers only yes or no about that. Re-inviting turns it back on. Tested with a stand-in. **Open, Phase 7.4:** check against real Cognito and give the API's role the needed permissions |
 | F18 | Medium | Records | The audit and access logs grow forever; no retention period is set | **Accepted** until the lawyer advises (decision 2026-11-30). See [dpdp-checklist.md](dpdp-checklist.md) |
 | F19 | Low | Development | The development sign-in exists in the code | **Fixed in code** (December 2026): the container image sets `NODE_ENV=production`, and such a process refuses to run unless APP_ENV is staging or production, so it can never offer the development sign-in; checked on every pull request against the built image |
 | F20 | Low | Abuse | Limits are counted per API process, so the real limit grows with the number of processes | **Accepted:** the web firewall gives a shared limit |
@@ -85,7 +85,7 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 
 ## Before real patient data (summary of open items)
 
-1. Phase 7 items above: F2, F8, F9, F10, F14 (database side), F15, F17, F21 (service setting); and F4 (backups, with a passed
+1. Phase 7 items above: F2, F8, F9, F10, F14 (database side), F15, F17 (live Cognito check), F21 (service setting); and F4 (backups, with a passed
    restore drill).
 2. Independent review and penetration test (F5).
 3. The lawyer's decisions in [dpdp-checklist.md](dpdp-checklist.md), including the consent notice

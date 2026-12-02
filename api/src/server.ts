@@ -23,7 +23,7 @@ let app;
 if (config.authMode === 'dev') {
   const dev = await createDevAuth();
   const idp = devIdentityProvider(config.devIdpFile!);
-  app = buildApp({ config, db, storage, idp, verifier: dev.verifier, devSign: dev.sign, devAccounts: idp.accounts });
+  app = buildApp({ config, db, storage, idp, verifier: dev.verifier, devSign: dev.sign, devAccounts: idp.accounts, devIsDisabled: idp.isDisabled });
   app.log.warn('Development login is on. Dummy data only.');
 } else {
   try {

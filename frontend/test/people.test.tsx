@@ -17,7 +17,7 @@ const list = [
   member({ userId: 'gone', displayName: 'Leaver (dummy)', email: 'leaver@example.test', status: 'removed', updatedAt: '2026-02-01T10:00:00Z' }),
 ];
 
-function setup(extra: Record<string, { status?: number; body?: unknown }> = {}) {
+function setup(extra: Parameters<typeof fakeApi>[0] = {}) {
   signedIn();
   return fakeApi({
     'GET /api/me': { body: meAdmin },
@@ -85,6 +85,22 @@ describe('people page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Removed Dr Practitioner A (dummy).');
     expect(calls.some((c) => c.method === 'POST' && c.url.pathname.endsWith('/p1/remove'))).toBe(true);
+  });
+
+  it('lets the admin retry when the sign-in account could not be turned off (F17)', async () => {
+    let tries = 0;
+    const calls = setup({
+      [`POST ${membersApi}/p1/remove`]: () => (++tries === 1
+        ? { status: 502, body: { error: 'Removed from the practice, but their sign-in account could not be turned off. Try removing them again.' } }
+        : { body: member({ userId: 'p1', status: 'removed' }) }),
+    });
+    renderAt(`/practices/${A}/people`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Dr Practitioner A (dummy)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    expect(await screen.findByText(/could not be turned off. Try removing them again./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Removed Dr Practitioner A (dummy).');
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2);
   });
 
   it('shows why the last admin cannot step down', async () => {
