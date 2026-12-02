@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 *.pem
+!api/certs/rds-global-bundle.pem
 *.key
 .terraform/
 *.tfstate

@@ -33,3 +33,11 @@ def test_every_root_pins_terraform_and_the_aws_plugin():
         assert 'required_version = "~> 1.17.0"' in main, root
         assert "allowed_account_ids" in main, f"{root}: Terraform must refuse any other account"
         assert (root / ".terraform.lock.hcl").exists(), f"{root}: commit the plugin lock file"
+
+
+def test_the_rds_certificate_bundle_holds_public_certificates_only():
+    """api/certs/rds-global-bundle.pem is AWS's public RDS certificates (security review F14)."""
+    pem = (ROOT / "api" / "certs" / "rds-global-bundle.pem").read_text(encoding="ascii")
+    blocks = re.findall(r"-----BEGIN ([A-Z ]+)-----", pem)
+    assert len(blocks) > 10
+    assert set(blocks) == {"CERTIFICATE"}, set(blocks)
