@@ -63,3 +63,18 @@ describe('app.user_id', () => {
     expect(await settingOnPooledConnection()).toBe('');
   });
 });
+
+// Security review F14: with the deployed settings the pool insists on TLS. The local test database has
+// no TLS, so the connection must be refused rather than quietly falling back to an unencrypted one.
+describe('database connection with TLS settings', () => {
+  it('refuses a server that does not offer TLS', async () => {
+    const { createPool } = await import('../src/db.ts');
+    const { dbSettings } = await import('./helpers.ts');
+    const pool = createPool({ ...dbSettings, ssl: { ca: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n', rejectUnauthorized: true } }, 1);
+    try {
+      await expect(pool.query('select 1')).rejects.toThrow(/SSL|TLS/i);
+    } finally {
+      await pool.end();
+    }
+  });
+});

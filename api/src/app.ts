@@ -68,6 +68,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const app: FastifyInstance = Fastify({
     logger: deps.logger ?? loggerOptions,
     bodyLimit: 1024 * 1024,
+    // Behind the AWS load balancer: read the client's address and HTTPS only from headers the load
+    // balancer adds, never from anyone else (security review F21). Locally nothing is trusted.
+    trustProxy: deps.config.trustedProxies ?? false,
     // Refuse fields we did not ask for instead of quietly dropping them.
     ajv: { customOptions: { removeAdditional: false } },
   });

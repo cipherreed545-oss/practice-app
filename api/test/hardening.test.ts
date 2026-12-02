@@ -112,3 +112,33 @@ describe('image processing', () => {
     await expect(run(async () => 'next')).resolves.toBe('next');
   });
 });
+
+// Security review F21: behind the AWS load balancer, the client's address and HTTPS come from the
+// headers the load balancer adds; the same headers from anyone else are ignored.
+describe('forwarded headers', () => {
+  async function seen(trustedProxies: string[] | undefined, remoteAddress: string) {
+    const t = await devApp({ trustedProxies });
+    t.app.get('/test/seen', { config: { public: true } }, async (req) => ({ ip: req.ip, protocol: req.protocol }));
+    try {
+      const res = await t.app.inject({
+        method: 'GET', url: '/test/seen', remoteAddress,
+        headers: { 'x-forwarded-for': '203.0.113.7', 'x-forwarded-proto': 'https' },
+      });
+      return res.json() as { ip: string; protocol: string };
+    } finally {
+      await t.close();
+    }
+  }
+
+  it('are used when they come from the load balancer subnets', async () => {
+    expect(await seen(['10.20.0.0/24', '10.20.1.0/24'], '10.20.1.15')).toEqual({ ip: '203.0.113.7', protocol: 'https' });
+  });
+
+  it('are ignored from anywhere else', async () => {
+    expect(await seen(['10.20.0.0/24', '10.20.1.0/24'], '10.20.10.4')).toEqual({ ip: '10.20.10.4', protocol: 'http' });
+  });
+
+  it('are ignored when no proxy is trusted (local development)', async () => {
+    expect(await seen(undefined, '127.0.0.1')).toEqual({ ip: '127.0.0.1', protocol: 'http' });
+  });
+});

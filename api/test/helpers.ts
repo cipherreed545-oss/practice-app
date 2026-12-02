@@ -35,12 +35,12 @@ const baseConfig = (authMode: 'dev' | 'cognito'): Config => ({
 });
 
 /** An app in development-login mode, with a pool the test can inspect. */
-export async function devApp(opts: { poolSize?: number; logger?: object; rateLimit?: { max: number; windowMs: number } } = {}) {
+export async function devApp(opts: { poolSize?: number; logger?: object; rateLimit?: { max: number; windowMs: number }; trustedProxies?: string[] } = {}) {
   const pool = createPool(dbSettings, opts.poolSize ?? 5);
   const dev = await createDevAuth();
   // Each test app gets its own throwaway stand-in for Cognito.
   const idp = devIdentityProvider(join(mkdtempSync(join(tmpdir(), 'practice-idp-')), 'accounts.json'));
-  const app = buildApp({ config: baseConfig('dev'), db: createDb(pool), storage: storageForTests.storage, idp, verifier: dev.verifier,
+  const app = buildApp({ config: { ...baseConfig('dev'), trustedProxies: opts.trustedProxies }, db: createDb(pool), storage: storageForTests.storage, idp, verifier: dev.verifier,
     devSign: dev.sign, devAccounts: idp.accounts, logger: opts.logger ?? false, rateLimit: opts.rateLimit ?? { max: 100_000, windowMs: 60_000 } });
   const login = async (key: string) => {
     const res = await app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId: user(key) } });

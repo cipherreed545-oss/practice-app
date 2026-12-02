@@ -127,6 +127,9 @@ make db-stop
 ### Automatic checks on GitHub
 Every pull request and every merge to `main` runs `make check`, `make test`, `make e2e` and `make infra-check` (the Terraform in `infra/`, checked without any AWS access) on a fresh GitHub Linux machine (`.github/workflows/ci.yml`), with dummy data only and no secrets. Results show as a green tick or red cross on the pull request; click it for the log. When a browser test fails, the run's page offers `e2e-traces` to download (kept 7 days); open a trace with `npx playwright show-trace <file>.zip`. Do not merge a pull request with a red cross: GitHub's Free plan cannot enforce this for private repositories.
 
+### The API container image (for AWS)
+`api/Dockerfile` builds the image the API will run as in AWS (built from the repository root: `docker build -f api/Dockerfile .`). It holds only the API, the shared code and the consent notices, runs as a non-root user, and sets `NODE_ENV=production`, so it refuses to start as local or test. Deployed, it also needs `APP_DB_CA_FILE` (set in the image) and `TRUSTED_PROXIES` (see `.env.example`). Docker is not needed locally: every pull request builds the image, scans it with Trivy and runs `scripts/image_smoke.sh`. AWS's RDS certificates are in `api/certs/`; to refresh them, download `https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem` over the file and open a pull request.
+
 ### Run the API locally
 Needs Node 24 (`nvm install 24 && nvm use`; the version is in `.nvmrc`).
 ```bash
