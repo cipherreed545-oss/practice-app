@@ -7,10 +7,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEV_USERS } from '@practice/shared';
-import { CONTENT_SECURITY_POLICY, WEB_SECURITY_HEADERS } from '../security-headers.ts';
+import { CONTENT_SECURITY_POLICY, WEB_SECURITY_HEADERS, contentSecurityPolicy } from '../security-headers.ts';
 
 const FRONTEND = fileURLToPath(new URL('..', import.meta.url));
 const out = mkdtempSync(join(tmpdir(), 'practice-web-build-'));
+// Built as AWS will build it: with Cognito settings (dummy values).
+const COGNITO = {
+  VITE_COGNITO_DOMAIN: 'practice-test.auth.ap-south-1.amazoncognito.com',
+  VITE_COGNITO_CLIENT_ID: 'build-test-client',
+  VITE_SIGNIN_REDIRECT: 'https://web.example.test/signed-in',
+};
 let bundle = '';
 
 function filesIn(dir: string): string[] {
@@ -20,7 +26,7 @@ function filesIn(dir: string): string[] {
 beforeAll(() => {
   execFileSync(process.execPath, [join(FRONTEND, '../node_modules/vite/bin/vite.js'), 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], {
     cwd: FRONTEND,
-    env: { ...process.env, NODE_ENV: 'production' },
+    env: { ...process.env, NODE_ENV: 'production', ...COGNITO },
   });
   bundle = filesIn(out).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
 }, 120_000);
@@ -55,6 +61,21 @@ describe('production build', () => {
     expect(CONTENT_SECURITY_POLICY).toContain("frame-ancestors 'none'");
     expect(CONTENT_SECURITY_POLICY).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
     expect(WEB_SECURITY_HEADERS['X-Frame-Options']).toBe('DENY');
+  });
+
+  it('signs in with Cognito', () => {
+    expect(bundle).toContain(COGNITO.VITE_COGNITO_DOMAIN);
+    expect(bundle).toContain('/oauth2/authorize');
+    expect(bundle).toContain('/oauth2/revoke');
+  });
+
+  it("allows connections to that one Cognito address and nothing else, and refuses odd addresses", () => {
+    const policy = contentSecurityPolicy(COGNITO.VITE_COGNITO_DOMAIN);
+    expect(policy).toContain(`connect-src 'self' https://${COGNITO.VITE_COGNITO_DOMAIN};`);
+    expect(policy).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
+    for (const bad of ['evil.example', 'x.auth.ap-south-1.amazoncognito.com.evil.example', '*.amazoncognito.com', "a.auth.b.amazoncognito.com 'unsafe-inline'"]) {
+      expect(() => contentSecurityPolicy(bad), bad).toThrow(/Not a Cognito sign-in address/);
+    }
   });
 
   it('has no database or AWS settings', () => {
