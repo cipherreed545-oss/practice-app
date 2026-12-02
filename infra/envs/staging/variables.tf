@@ -17,3 +17,15 @@ variable "enable_nat" {
   type        = bool
   default     = false
 }
+
+variable "api_count" {
+  description = "How many API containers run: 0 (paused, or before the database is set up) or 1."
+  type        = number
+  default     = 0
+}
+
+variable "api_image_tag" {
+  description = "Which API image runs; the deploy pipeline sets it (step 7.6)."
+  type        = string
+  default     = "not-built-yet"
+}

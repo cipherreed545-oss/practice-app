@@ -3,8 +3,8 @@
 # - Encrypted by default with our storage key; uploads asking for any other encryption are refused.
 # - Versioned: an overwritten or damaged image can be recovered. The app never deletes (rule 10).
 # - HTTPS only, TLS 1.2 or newer.
-# Access for the API's role is added in step 7.5, when that role exists; until then no AWS role is
-# given access here (account administrators still can, through IAM).
+# - Scan images may be read or written only by the API's role (and the account's administrator
+#   sign-in role, for investigations), once that role is given (step 7.5).
 
 terraform {
   required_providers {
@@ -117,6 +117,27 @@ data "aws_iam_policy_document" "this" {
       test     = "StringNotEqualsIfExists"
       variable = "s3:x-amz-server-side-encryption"
       values   = ["aws:kms"]
+    }
+  }
+  # Everyone else is refused the images themselves (bucket settings stay with administrators).
+  dynamic "statement" {
+    for_each = length(var.object_access_role_arns) > 0 ? [1] : []
+    content {
+      sid       = "ImagesForTheApiOnly"
+      effect    = "Deny"
+      actions   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"]
+      resources = ["${aws_s3_bucket.this.arn}/*"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = "ArnNotLike"
+        variable = "aws:PrincipalArn"
+        values = concat(var.object_access_role_arns, [
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_AdministratorAccess_*",
+        ])
+      }
     }
   }
   statement {

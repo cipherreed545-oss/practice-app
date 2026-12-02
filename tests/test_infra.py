@@ -175,3 +175,63 @@ def test_the_api_may_only_manage_people_in_this_pool():
         "AdminUserGlobalSignOut", "DescribeUserPool")}, actions
     assert re.search(r"resources\s*=\s*\[aws_cognito_user_pool\.this\.arn\]", doc)
     assert "*" not in re.sub(r'"cognito-idp:[A-Za-z]+"', "", doc)
+
+
+# ---- the API's hosting (step 7.5a) ----------------------------------------------------------------
+
+API = (INFRA / "modules" / "api" / "main.tf").read_text(encoding="utf-8")
+STAGING = (INFRA / "envs" / "staging" / "main.tf").read_text(encoding="utf-8")
+
+
+def test_nothing_of_the_api_has_a_public_address():
+    lb = _block(API, 'resource "aws_lb" "api"')
+    assert re.search(r"internal\s*=\s*true", lb)
+    assert re.search(r"subnets\s*=\s*var\.private_subnet_ids", lb)
+    service = _block(API, 'resource "aws_ecs_service" "api"')
+    assert re.search(r"assign_public_ip\s*=\s*false", service)
+    assert re.search(r"enable_execute_command\s*=\s*false", service)
+
+
+def test_each_firewall_opens_to_the_layer_in_front_only():
+    alb_in = _block(API, 'resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront"')
+    assert "data.aws_ec2_managed_prefix_list.cloudfront.id" in alb_in and "cidr_ipv4" not in alb_in
+    api_in = _block(API, 'resource "aws_vpc_security_group_ingress_rule" "api_from_alb"')
+    assert "referenced_security_group_id = aws_security_group.alb.id" in api_in
+    assert len(re.findall(r'resource "aws_vpc_security_group_ingress_rule"', API)) == 2
+    database = _block(STAGING, 'module "database"')
+    assert re.search(r"allowed_security_group_ids\s*=\s*\[module\.api\.security_group_id\]", database)
+
+
+def test_the_startup_role_reads_only_the_app_database_password():
+    doc = _block(API, 'data "aws_iam_policy_document" "startup"')
+    assert re.findall(r'"(secretsmanager:[A-Za-z]+)"', doc) == ["secretsmanager:GetSecretValue"]
+    assert re.search(r'resources\s*=\s*\[var\.app_db_secret_arn\]', doc)
+    assert 'role_secret_arns["practice_app"]' in STAGING
+    assert 'role_secret_arns["migrator"]' not in STAGING and "admin_secret_arn" not in _block(STAGING, 'module "api"')
+
+
+def test_the_api_role_touches_only_scan_images_the_storage_key_and_cognito():
+    doc = _block(API, 'data "aws_iam_policy_document" "api"')
+    actions = {a for lst in re.findall(r"actions\s*=\s*\[([^\]]*)\]", doc) for a in re.findall(r'"([^"]+)"', lst)}
+    assert sorted(actions) == ["kms:Decrypt", "kms:GenerateDataKey", "s3:GetObject", "s3:PutObject"]
+    assert 'resources = ["${var.scans_bucket_arn}/org/*"]' in doc
+    assert "resources = [var.storage_kms_key_arn]" in doc
+    assert '"*"' not in doc
+    assert "policy_arn = var.cognito_policy_arn" in API
+
+
+def test_the_api_container_runs_read_only_with_its_password_from_secrets_manager():
+    task = _block(API, 'resource "aws_ecs_task_definition" "api"')
+    assert re.search(r"readonlyRootFilesystem\s*=\s*true", task)
+    assert 'secrets = [{ name = "APP_DB_PASSWORD", valueFrom = "${var.app_db_secret_arn}:password::" }]' in task
+    assert "APP_DB_PASSWORD" not in _block(task, "environment = [")
+    assert '{ name = "APP_DB_USER", value = "practice_app" }' in task
+    assert '{ name = "AUTH_MODE", value = "cognito" }' in task
+
+
+def test_scan_images_are_for_the_api_role_only():
+    bucket = (INFRA / "modules" / "scan_bucket" / "main.tf").read_text(encoding="utf-8")
+    deny = _block(bucket, 'dynamic "statement"')
+    assert 'sid       = "ImagesForTheApiOnly"' in deny
+    assert 'variable = "aws:PrincipalArn"' in deny and "ArnNotLike" in deny
+    assert re.search(r"object_access_role_arns\s*=\s*\[module\.api\.role_arn\]", STAGING)
