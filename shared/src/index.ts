@@ -103,6 +103,11 @@ export interface Visit {
   reviews: VisitReview[];
   /** Scanned pages that belong to this visit. */
   scanIds: string[];
+  /**
+   * Practitioners and admins only: places whose text contains the patient's recorded name or phone number,
+   * such as "complaints.notes" or "source_text". Always null for data entry operators.
+   */
+  possibleIdentifiers: string[] | null;
 }
 
 export type ReviewAction = 'verified' | 'reopened' | 'sent_back';

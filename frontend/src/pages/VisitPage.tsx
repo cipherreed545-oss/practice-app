@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EntryMode, NewVisit, PatientDetail, PracticeMembership, SavedVisit, Visit, VisitData, VisitEdit, VisitType, Timeline } from '@practice/shared';
 import { ApiError, api } from '../api.ts';
-import { CURRENT_VERSION, configFor, copyableData, dataToSave, type FormConfig } from '../formConfig.ts';
+import { CURRENT_VERSION, configFor, copyableData, dataToSave, placeLabel, type FormConfig } from '../formConfig.ts';
 import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 import { VisitForm } from '../VisitForm.tsx';
@@ -116,6 +116,8 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const [note, setNote] = useState<string | null>(null);
   const [sendBackOpen, setSendBackOpen] = useState(false);
   const [sendBackNote, setSendBackNote] = useState('');
+  // Verifying a visit that may contain a name or phone number asks first (security review F3).
+  const [confirmVerify, setConfirmVerify] = useState<null | 'verify' | 'save'>(null);
 
   const historical = mode === 'historical';
   const isPractitioner = practice.role === 'practitioner';
@@ -127,6 +129,13 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
     JSON.stringify([d.visitDate, d.visitType, dataToSave(config, d.data, d.visitType), d.sourceText.trim(), d.sourcePageRef.trim(), [...d.scanIds].sort()]);
   const dirty = snapshot({ visitDate, visitType, data, sourceText, sourcePageRef, scanIds }) !== snapshot(initial);
   const canSeeIdentity = practice.role !== 'data_entry';
+  // Practitioners and admins only; the API always sends null to data entry.
+  const flagged = existing?.possibleIdentifiers ?? [];
+  const flaggedWords = flagged.map((p) => placeLabel(config, p)).join('; ');
+  function askThenVerify(how: 'verify' | 'save') {
+    if (flagged.length > 0) setConfirmVerify(how);
+    else void (how === 'verify' ? verifyOnly() : save(true));
+  }
 
   function linkPages(ids: string[]) {
     setScanIds(ids);
@@ -246,6 +255,12 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           <p><strong>Sent back by {nameOf(sentBack.byUser)} on {formatDate(sentBack.at)}:</strong> {sentBack.note}</p>
         </div>
       )}
+      {flagged.length > 0 && (
+        <div className="card notice" role="note">
+          <p><strong>This visit may contain the patient's name or phone number</strong> in: {flaggedWords}.</p>
+          <p className="muted">Replace any name with [name] and remove phone numbers before verifying. Names written in another script are not found, so still read the text.</p>
+        </div>
+      )}
       {readOnly && <p className="card">This visit has been verified. Only a practitioner or admin can change it.</p>}
       {existing && verified && !readOnly && (
         <p className="muted">Changing anything sends this visit back to draft{isPractitioner ? '. Use “Save changes and verify” if you have checked it.' : ' for a practitioner to verify again.'}</p>
@@ -297,8 +312,8 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           {historical && (
             <fieldset className="card" disabled={readOnly}>
               <legend>From the paper record</legend>
-              <label className="field wide">
-                <span>Original text, as written</span>
+              <label className={flagged.includes('source_text') ? 'field wide flagged' : 'field wide'}>
+                <span>Original text, as written{flagged.includes('source_text') && <span className="flag-note"> · may contain a name or phone number</span>}</span>
                 <textarea rows={5} value={sourceText} onChange={(e) => setSourceText(e.target.value)} />
               </label>
               <p className="muted">Do not transcribe identity pages (such as page 1). Write [name] in place of any name.</p>
@@ -310,7 +325,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           )}
 
           <VisitForm config={config} data={data} visitType={visitType} readOnly={readOnly} onChange={setData}
-            medicines={medicines.data?.map((m) => m.name)} />
+            medicines={medicines.data?.map((m) => m.name)} flagged={flagged} />
 
           {existing && existing.reviews.length > 0 && (
             <section className="card" aria-label="Review history">
@@ -340,15 +355,27 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
                 </button>
               )}
               {isPractitioner && existing && dirty && (
-                <button type="button" className="primary" disabled={busy} onClick={() => save(true)}>Save changes and verify</button>
+                <button type="button" className="primary" disabled={busy} onClick={() => askThenVerify('save')}>Save changes and verify</button>
               )}
               {isPractitioner && existing && !dirty && !verified && (
-                <button type="button" className="primary" disabled={busy} onClick={verifyOnly}>Verify</button>
+                <button type="button" className="primary" disabled={busy} onClick={() => askThenVerify('verify')}>Verify</button>
               )}
               {isPractitioner && existing && !dirty && !verified && !sendBackOpen && (
                 <button type="button" disabled={busy} onClick={() => setSendBackOpen(true)}>Send back with a note</button>
               )}
               <Link to={backUrl}>Cancel</Link>
+            </div>
+          )}
+          {confirmVerify && (
+            <div className="card notice" role="alertdialog" aria-label="Verify anyway?">
+              <p>When it was last saved, this visit may have contained the patient's name or phone number in: {flaggedWords}. Verify anyway?</p>
+              <div className="actions">
+                <button type="button" className="primary" disabled={busy}
+                  onClick={() => { const how = confirmVerify; setConfirmVerify(null); void (how === 'verify' ? verifyOnly() : save(true)); }}>
+                  Verify anyway
+                </button>
+                <button type="button" onClick={() => setConfirmVerify(null)}>Go back</button>
+              </div>
             </div>
           )}
           {sendBackOpen && (

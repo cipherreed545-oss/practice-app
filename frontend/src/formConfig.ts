@@ -88,3 +88,25 @@ export function dataToSave(config: FormConfig, data: VisitData, visitType: strin
 export function copyableData(config: FormConfig, previous: VisitData): VisitData {
   return dataToSave(config, previous, 'follow_up');
 }
+
+/**
+ * A place reported by the API (such as "complaints.notes", "complaints.items.complaint" or "source_text")
+ * in words, for example "Complaints: Notes". Unknown places are shown as they are.
+ */
+export function placeLabel(config: FormConfig, place: string): string {
+  if (place === 'source_text') return 'Original text, as written';
+  const [first, ...rest] = place.split('.');
+  const section = config.sections.find((s) => s.id === first);
+  // Fields of the "visit" section sit at the top level of the data.
+  const [sec, ids] = section ? [section, rest] : [config.sections.find((s) => s.id === 'visit'), [first!, ...rest]];
+  if (!sec) return place;
+  const words: string[] = sec.id === 'visit' ? [] : [sec.title];
+  let fields: FormField[] | undefined = sec.fields;
+  for (const id of ids) {
+    const f: FormField | undefined = fields?.find((x) => x.id === id);
+    if (!f) break;
+    if (f.type !== 'rows' || words.length === 0) words.push(f.label);
+    fields = f.cols;
+  }
+  return words.length > 0 ? words.join(': ') : place;
+}

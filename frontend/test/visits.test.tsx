@@ -16,7 +16,7 @@ function visit(over: Partial<Visit> = {}): Visit {
     visitType: 'first_visit', entryMode: 'historical', status: 'draft', schemaVersion: '2.0',
     data: { complaints: { items: [{ complaint: 'cough', severity: 'moderate' }] }, prescription: { items: [{ medicine: 'Dummy churna', frequency: 'twice_daily' }] } },
     sourceText: 'Dummy text', sourcePageRef: 'File 1, page 3', dataOrigin: 'manual', enteredBy: meA.userId, verifiedBy: null, verifiedAt: null,
-    createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], ...over,
+    createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], possibleIdentifiers: [], ...over,
   };
 }
 
