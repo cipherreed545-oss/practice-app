@@ -152,6 +152,7 @@ Version 2.0 is not released yet: its option lists and Marathi labels are drafts 
 
 ## Changing the database
 Add `db/migrations/00N_name.sql`. Every new table needs row-level security (enabled and forced), grants for `practice_app` that exclude DELETE, and tests in `tests/` showing practice A cannot read or write practice B's rows.
+A rule meant only for the table owner (its own functions and triggers) must say `current_user = '<owner>'`, never "not `practice_app`"; see migration 009 for how to write the owner's name in. `tests/test_catalog.py` checks this.
 
 ## Known gaps to handle in later phases
 - Editing a verified visit does not yet send it back to draft (Phase 3).

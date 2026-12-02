@@ -58,7 +58,7 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 | F13 | Medium | Browser | The access token in session storage can be read by any script running in the page | **Accepted** for now. The content security policy forbids scripts from anywhere but this site and forbids inline scripts. A later option is a server-side session with an `HttpOnly` cookie |
 | F14 | Medium | Database | The API's database connection does not require TLS (encryption in transit) | **Open, Phase 7:** set `rds.force_ssl`, and connect with `sslmode=verify-full` and the RDS certificate bundle |
 | F15 | Medium | Storage | Scan uploads rely on the bucket's default encryption; nothing in code requires it | **Open, Phase 7:** bucket policy denying unencrypted and non-TLS requests; KMS key; versioning; block public access; access only from the API's role |
-| F16 | Medium | Database | Five owner-only policies (migrations 004, 006, 007) allow "any role except `practice_app`". Harmless today because no other role has privileges, but a future role given grants (for example for AI datasets) would pass them | **Open, before any new database role is added (Phase 9 at the latest):** change these policies to name the owner role explicitly, with a test |
+| F16 | Medium | Database | Five owner-only policies (migrations 004, 006, 007) allowed "any role except `practice_app`", so a future role given grants (for example for AI datasets) would have passed them | **Fixed** (migration 009): they now allow only the table owner, whose name is read when the migration runs. `tests/test_owner_policies.py` proves a new role with grants sees and writes nothing; a catalog test stops the old pattern returning |
 | F17 | Medium | Accounts | Removing a person ends access in the app, but their Cognito account stays active | **Open, Phase 7:** removing a person also disables the Cognito account and signs them out everywhere |
 | F18 | Medium | Records | The audit and access logs grow forever; no retention period is set | **Accepted** until the lawyer advises (decision 2026-11-30). See [dpdp-checklist.md](dpdp-checklist.md) |
 | F19 | Low | Development | The development sign-in exists in the code | **Accepted:** refused outside APP_ENV local or test, and absent from production builds (both tested). Phase 7 deploy checks must assert APP_ENV |
@@ -87,7 +87,6 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 
 1. Phase 7 items above: F2, F8, F9, F10, F11, F14, F15, F17, F21; and F4 (backups, with a passed
    restore drill).
-2. F16 fixed before any new database role exists.
-3. Independent review and penetration test (F5).
-4. The lawyer's decisions in [dpdp-checklist.md](dpdp-checklist.md), including the consent notice
+2. Independent review and penetration test (F5).
+3. The lawyer's decisions in [dpdp-checklist.md](dpdp-checklist.md), including the consent notice
    wording.
