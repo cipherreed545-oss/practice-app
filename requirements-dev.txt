@@ -1,0 +1,4 @@
+# Python packages for the build script and the database tests (make check, make test).
+# Same versions locally and in CI. Install with: .venv/bin/pip install -r requirements-dev.txt
+pytest==8.4.2
+jsonschema==4.25.1
