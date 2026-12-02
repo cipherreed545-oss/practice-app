@@ -85,7 +85,7 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 
 ## Before real patient data (summary of open items)
 
-1. Phase 7 items above: F2, F8, F9, F10, F14 (database side), F15, F17, F21 (service setting); and F4 (backups, with a passed
+1. Phase 7 items above: F2, F8, F9, F10, F14 (database side), F15, F17 (live Cognito check), F21 (service setting); and F4 (backups, with a passed
    restore drill).
 2. Independent review and penetration test (F5).
 3. The lawyer's decisions in [dpdp-checklist.md](dpdp-checklist.md), including the consent notice
