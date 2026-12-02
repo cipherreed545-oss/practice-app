@@ -66,3 +66,13 @@ module "scans" {
   env                 = "staging"
   storage_kms_key_arn = module.kms.key_arns["storage"]
 }
+
+module "signin" {
+  source        = "../../modules/signin"
+  name          = local.name
+  domain_prefix = "practice-staging"
+  # The web app's address on CloudFront is added in step 7.5. Until then, only a web app running on
+  # this computer (npm run dev) can sign in against staging, for testing.
+  callback_urls = ["http://localhost:5173/signed-in"]
+  logout_urls   = ["http://localhost:5173/"]
+}

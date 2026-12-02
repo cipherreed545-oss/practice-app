@@ -13,9 +13,10 @@ Staging holds **dummy data only**. Everything is in Mumbai (`ap-south-1`).
 | `modules/network/` | The private network (VPC) in two availability zones (two separate data centres): public subnets for the load balancer, private subnets for the API, isolated subnets for the database. |
 | `modules/database/` | PostgreSQL 16 (RDS) in the isolated subnets: encrypted, refuses unencrypted connections, logs no statements or row values, daily backups with 7 days of point-in-time recovery, deletion protection. Passwords live only in Secrets Manager. |
 | `modules/scan_bucket/` | The private, encrypted, versioned S3 bucket for scanned pages; HTTPS only and our key only. (Not named `scans/`: `.gitignore` keeps folders of that name out of Git so real scans can never be committed.) |
+| `modules/signin/` | Amazon Cognito: who can sign in. Email addresses, no self sign-up, an authenticator app required for everyone, 15-minute sign-ins renewed for up to 12 hours, Cognito's own sign-in pages, and the exact permissions the API needs. |
 | `envs/staging/` | Staging: puts the modules together, tags everything, refuses any account but staging. |
 
-Later steps add sign-in (Cognito), the API containers, the web app and the deploy pipeline (see PLAN.md, Phase 7).
+Later steps add the API containers, the web app and the deploy pipeline (see PLAN.md, Phase 7).
 
 ## Rules
 
@@ -54,6 +55,14 @@ You need: Terraform (`brew install hashicorp/tap/terraform`; the version is in `
 - **Stopping it when staging is idle:** `aws rds stop-db-instance --db-instance-identifier practice-staging` saves the hourly charge (storage is still charged). AWS starts it again by itself after 7 days.
 - **Deletion protection is on.** To tear staging down, first set `deletion_protection = false` in the database module call, apply, then destroy. A final snapshot is kept.
 
+## Sign-in (Cognito)
+
+- **Sign-in pages:** `https://practice-staging.auth.ap-south-1.amazoncognito.com` (Cognito's own pages; a custom address waits on the company domain). Until step 7.5 gives the web app its AWS address, only a web app running on this computer can use them.
+- **Everyone sets up an authenticator app** (for example Google Authenticator or Microsoft Authenticator) at their first sign-in, after choosing a new password. Text-message codes are not offered.
+- **Emails:** in staging, Cognito sends invitations itself (about 50 a day). Production needs Amazon SES with the company's domain.
+- **The very first admin** of a practice is created once by hand, because the app only lets an existing admin add people: create the person in the Cognito console (or `aws cognito-idp admin-create-user`), then give their account id ("sub") an admin membership with the practice set-up script (step 7.6). From then on, admins add everyone else in the app.
+- **Before real data:** decide on Cognito's paid "threat protection" (blocks sign-ins with known leaked passwords or from unusual places). See `docs/security/review.md`.
+
 ## The NAT gateway switch
 
 The API containers sit in private subnets. To reach AWS services such as Cognito they need a NAT gateway, which costs money every hour it exists (about $1.40 a day in Mumbai; check current prices). Staging keeps it **off** (`enable_nat = false`) and turns it on only while the app is running:
@@ -74,6 +83,7 @@ terraform apply -var-file=staging.tfvars -var enable_nat=false   # when finished
 | NAT gateway, only while switched on | about $1.40 a day, plus data |
 | Database `db.t4g.micro`, one zone, 20 GB | about $18 (less while stopped) |
 | Secrets Manager (3 passwords) | about $1.20 |
+| Cognito, Essentials tier, a handful of people | about $0 (free for the first 10,000 monthly active users; confirm current pricing) |
 | Scans bucket and database logs (dummy data) | about $1–2 |
 | **Total with NAT off** | **about $25–30 a month** |
 
