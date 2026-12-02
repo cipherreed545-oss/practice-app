@@ -53,7 +53,7 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 | F8 | Medium | Headers | No protective headers on the API; no content security policy for the web app | **Fixed** for the API. Web policy defined in `frontend/security-headers.ts` and tested. **Open, Phase 7:** CloudFront must send it |
 | F9 | Medium | Sessions | A signed-in tab stayed signed in until the token expired | **Fixed:** sign-out after 15 minutes without activity. **Open, Phase 7:** short token lifetimes, and revoke the refresh token on sign-out |
 | F10 | Medium | Abuse | No limit on requests per person | **Fixed:** 600 a minute per person per API process. **Open, Phase 7:** per-address limits in the web firewall |
-| F11 | Medium | Supply chain | No automatic check for known-vulnerable packages or committed secrets | **Fixed:** `make check` runs `npm audit` and `scripts/scan_secrets.py`. **Open, Phase 7:** run them in CI on every pull request |
+| F11 | Medium | Supply chain | No automatic check for known-vulnerable packages or committed secrets | **Fixed:** `make check` runs `npm audit` and `scripts/scan_secrets.py`, and GitHub Actions (`.github/workflows/ci.yml`) runs `make check`, `make test` and `make e2e` on every pull request and merge to `main` |
 | F12 | Medium | Uploads | Decoding a very large photo can take about 300 MB; many uploads at once could exhaust memory | **Fixed:** at most two images processed at a time per API process |
 | F13 | Medium | Browser | The access token in session storage can be read by any script running in the page | **Accepted** for now. The content security policy forbids scripts from anywhere but this site and forbids inline scripts. A later option is a server-side session with an `HttpOnly` cookie |
 | F14 | Medium | Database | The API's database connection does not require TLS (encryption in transit) | **Open, Phase 7:** set `rds.force_ssl`, and connect with `sslmode=verify-full` and the RDS certificate bundle |
@@ -66,7 +66,7 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 | F21 | Low | Hosting | The API does not yet trust the load balancer's forwarded headers, so it cannot see real client addresses or HTTPS | **Open, Phase 7:** set Fastify's `trustProxy` to the load balancer's subnets only |
 | F22 | Low | Logs | Anyone in a practice can add access-log rows in their own name (for example to make noise) | **Accepted:** limited by the request limit, and always attributed to them |
 | F23 | Low | Admin data | Admins see every practice member's email and the whole practice access log | **Accepted** by design: admins manage people and oversight |
-| F24 | Low | Tests | A browser test failed once in five runs during the review and could not be reproduced | **Open:** keep the trace if it recurs; investigate before relying on CI |
+| F24 | Low | Tests | A browser test failed once in five runs during the review and could not be reproduced | **Open:** CI now keeps the Playwright traces for 7 days whenever a run fails (download `e2e-traces` from the run's page); investigate if it recurs |
 
 ## What is working well
 
@@ -85,7 +85,7 @@ leaves a gap that needs another mistake to cause harm. **Low** is a hardening im
 
 ## Before real patient data (summary of open items)
 
-1. Phase 7 items above: F2, F8, F9, F10, F11, F14, F15, F17, F21; and F4 (backups, with a passed
+1. Phase 7 items above: F2, F8, F9, F10, F14, F15, F17, F21; and F4 (backups, with a passed
    restore drill).
 2. Independent review and penetration test (F5).
 3. The lawyer's decisions in [dpdp-checklist.md](dpdp-checklist.md), including the consent notice

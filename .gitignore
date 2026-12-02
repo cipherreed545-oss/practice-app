@@ -21,3 +21,4 @@ exports/
 dist/
 test-results/
 playwright-report/
+.vscode/
