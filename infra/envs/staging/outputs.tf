@@ -54,3 +54,19 @@ output "cognito_signin_domain" {
 output "api_signin_policy_arn" {
   value = module.signin.api_policy_arn
 }
+
+output "api_ecr_repository_url" {
+  value = module.api.ecr_repository_url
+}
+
+output "api_alb_arn" {
+  value = module.api.alb_arn
+}
+
+output "api_cluster_name" {
+  value = module.api.cluster_name
+}
+
+output "api_service_name" {
+  value = module.api.service_name
+}

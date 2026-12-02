@@ -56,15 +56,17 @@ module "database" {
   isolated_subnet_ids  = module.network.isolated_subnet_ids
   database_kms_key_arn = module.kms.key_arns["database"]
   logs_kms_key_arn     = module.kms.key_arns["logs"]
-  # Dummy data only: the smallest size, one zone, logs kept 30 days. Nobody can connect yet;
-  # the API's security group is added in step 7.5.
-  log_retention_days = 30
+  # Dummy data only: the smallest size, one zone, logs kept 30 days. Only the API may connect.
+  log_retention_days         = 30
+  allowed_security_group_ids = [module.api.security_group_id]
 }
 
 module "scans" {
   source              = "../../modules/scan_bucket"
   env                 = "staging"
   storage_kms_key_arn = module.kms.key_arns["storage"]
+  # Scan images: the API (and administrators) only.
+  object_access_role_arns = [module.api.role_arn]
 }
 
 module "signin" {
@@ -75,4 +77,28 @@ module "signin" {
   # this computer (npm run dev) can sign in against staging, for testing.
   callback_urls = ["http://localhost:5173/signed-in"]
   logout_urls   = ["http://localhost:5173/"]
+}
+
+module "api" {
+  source               = "../../modules/api"
+  name                 = local.name
+  app_env              = "staging"
+  vpc_id               = module.network.vpc_id
+  private_subnet_ids   = module.network.private_subnet_ids
+  private_subnet_cidrs = module.network.private_subnet_cidrs
+  logs_kms_key_arn     = module.kms.key_arns["logs"]
+  storage_kms_key_arn  = module.kms.key_arns["storage"]
+  database_kms_key_arn = module.kms.key_arns["database"]
+  db_address           = module.database.address
+  db_name              = module.database.db_name
+  app_db_secret_arn    = module.database.role_secret_arns["practice_app"]
+  scans_bucket         = module.scans.bucket
+  scans_bucket_arn     = module.scans.arn
+  cognito_user_pool_id = module.signin.user_pool_id
+  cognito_client_id    = module.signin.client_id
+  cognito_policy_arn   = module.signin.api_policy_arn
+  # 0 until step 7.6 has set up the database; then 1. Set to 0 again to pause staging.
+  desired_count      = var.api_count
+  image_tag          = var.api_image_tag
+  log_retention_days = 30
 }
