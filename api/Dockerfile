@@ -4,7 +4,8 @@
 #
 # - Official Node 24 image (Debian 13 slim), pinned by digest so every build starts from the same bytes.
 #   To update: look up the new digest of node:24-trixie-slim and change both lines below.
-# - Production packages only; no tests, settings files or development tools.
+# - Production packages only; no tests, settings files or development tools, and no npm at run time.
+# - Debian security updates are installed at build time.
 # - Runs as the unprivileged "node" user.
 # - NODE_ENV=production: the API then refuses to run as anything but staging or production, and
 #   refuses the development sign-in (security review F19).
@@ -19,6 +20,14 @@ RUN npm ci --omit=dev --workspace api --include-workspace-root=false --no-audit 
  && npm cache clean --force
 
 FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
+# Debian security fixes published since the base image was built, and no package tools at run time:
+# npm, npx and corepack are only needed to install packages (done in the stage above) and carried
+# known problems of their own (found by the image scan, December 2026).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=3000 \

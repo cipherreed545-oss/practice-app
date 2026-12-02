@@ -15,6 +15,10 @@ echo "$files" | grep -Eq '(^|/)(\.env|.*\.test\.ts|.*\.tfvars|.*\.sql)$' && fail
 echo "$files" | grep -q '^./api/src/server.ts$' || fail "api/src/server.ts is missing"
 echo "OK: only the API, the shared code and the consent notices are in the image"
 
+docker run --rm --entrypoint sh "$IMAGE" -c 'command -v npm || command -v npx || ls /usr/local/lib/node_modules/npm' >/dev/null 2>&1 \
+  && fail "npm is still in the image"
+echo "OK: no npm, npx or corepack at run time"
+
 base=(-e APP_DB_HOST=db.example.internal -e APP_DB_NAME=practice -e APP_DB_USER=practice_app -e S3_BUCKET=b -e AWS_EC2_METADATA_DISABLED=true)
 cognito=(-e AUTH_MODE=cognito -e COGNITO_USER_POOL_ID=ap-south-1_EXAMPLE -e COGNITO_CLIENT_ID=c)
 start() { docker run --rm "${base[@]}" "$@" "$IMAGE" 2>&1 | tail -1 || true; }
