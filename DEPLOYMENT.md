@@ -26,6 +26,8 @@
 - Keep the migration role separate from the application role.
 
 ## Hosting steps
+The Terraform is in [`infra/`](infra/README.md) (staging baseline written; nothing applied yet).
+
 1. Legal first: data-sharing agreement among practices, consent notices, lawyer review.
 2. Create the AWS organization, accounts, root MFA, IAM Identity Center, budgets and alerts, region restriction.
 3. Register the domain, issue certificates.

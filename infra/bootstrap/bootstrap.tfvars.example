@@ -1,0 +1,4 @@
+# Copy to bootstrap.tfvars (git-ignored) and fill in. Never commit the real file.
+account_id = "000000000000"
+env        = "staging"
+owner      = "your-name"

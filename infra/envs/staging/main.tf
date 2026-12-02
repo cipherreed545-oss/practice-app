@@ -1,0 +1,49 @@
+# Staging: dummy data only. Mumbai (ap-south-1) only.
+# Apply only after reading the plan (infra/README.md). Terraform refuses any account but var.account_id.
+
+terraform {
+  required_version = "~> 1.17.0"
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~> 6.74" }
+  }
+  # The bucket name is given at `terraform init` (see infra/README.md), never written here.
+  backend "s3" {
+    key          = "staging/terraform.tfstate"
+    region       = "ap-south-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+provider "aws" {
+  region              = "ap-south-1"
+  allowed_account_ids = [var.account_id]
+  default_tags {
+    tags = {
+      project    = "practice-app"
+      env        = "staging"
+      owner      = var.owner
+      data       = "dummy-only"
+      managed_by = "terraform"
+    }
+  }
+}
+
+locals {
+  name = "practice-staging"
+}
+
+module "kms" {
+  source = "../../modules/kms"
+  name   = local.name
+}
+
+module "network" {
+  source           = "../../modules/network"
+  name             = local.name
+  enable_nat       = var.enable_nat
+  logs_kms_key_arn = module.kms.key_arns["logs"]
+  # Dummy data only: keep network logs for 30 days instead of the one-year production default.
+  flow_log_retention_days = 30
+  # Interface endpoints are left off in staging to save money; production turns them on.
+}

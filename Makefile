@@ -1,4 +1,4 @@
-.PHONY: build check test e2e db-start db-stop storage-start storage-stop migrate dev-db api web release-form node-version
+.PHONY: build check infra-check test e2e db-start db-stop storage-start storage-stop migrate dev-db api web release-form node-version
 
 # Use the project virtual environment (.venv) when it exists, otherwise the system python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),$(abspath .venv/bin/python),python3)
@@ -17,6 +17,9 @@ check: node-version   ## stale generated files, TypeScript types, secrets in Git
 	npm run typecheck
 	$(PYTHON) scripts/scan_secrets.py
 	npm audit --audit-level=high
+
+infra-check:      ## Terraform in infra/: format, validate, security checks (no AWS access; needs terraform and requirements-infra.txt)
+	PYTHON=$(PYTHON) bash scripts/infra_check.sh
 
 test: node-version    ## needs a running PostgreSQL and PG* variables (see README)
 	$(PYTHON) -m pytest -q
