@@ -41,7 +41,8 @@ export function fakeApi(routes: Record<string, Reply>) {
     const url = new URL(String(input), 'http://localhost');
     const method = (init.method ?? 'GET').toUpperCase();
     const headers = (init.headers ?? {}) as Record<string, string>;
-    const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;   // uploads stay as files
+    // JSON bodies are parsed; form bodies (Cognito's token requests) stay as text; uploads stay as files.
+    const body = typeof init.body === 'string' ? (() => { try { return JSON.parse(init.body as string); } catch { return init.body; } })() : init.body;
     calls.push({ method, url, body, auth: headers.authorization ?? null, contentType: headers['content-type'] ?? null });
     const route = routes[`${method} ${url.pathname}`] ?? defaultRoute(method, url.pathname);
     if (!route) throw new Error(`Unexpected request: ${method} ${url.pathname}`);

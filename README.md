@@ -83,9 +83,10 @@ Phase 6 (security) is built in code; its "Done when" also needs a lawyer's revie
 
 - Hardening: every API reply is marked "never cache" and carries protective headers; a per-person limit of 600 requests a minute; automatic sign-out after 15 minutes without activity (warning a minute before); the web app's headers and content security policy in `frontend/security-headers.ts` (sent by `vite preview` now, by CloudFront in Phase 7); in AWS the API refuses to start unless Cognito requires multi-factor sign-in for everyone. `make check` also scans tracked files for secrets and audits packages for known vulnerabilities.
 
+- Sign-in with Amazon Cognito (Phase 7.4b, `frontend/src/cognito.ts`): production builds show a "Sign in" button that goes to Cognito's own sign-in pages (password and authenticator app code) and come back to `/signed-in` (authorization code with PKCE; the returned `state` is checked). The 15-minute access token is renewed quietly while the app is in use; signing out, and the idle sign-out, revoke the refresh token and pass through Cognito's sign-out page, so the next person at a shared computer must sign in again. Settings are given at build time: `VITE_COGNITO_DOMAIN`, `VITE_COGNITO_CLIENT_ID`, `VITE_SIGNIN_REDIRECT` (from the Terraform outputs; step 7.6 does this). Development builds keep the dummy sign-in, and also show the Cognito button when those settings are given.
 - Security documents in `docs/security/`: threat model, the Phase 6 review (24 findings with outcomes), backups and recovery, breach-response runbook, and a DPDP checklist for the lawyer. The review is a self-review by Claude; an independent review and a penetration test are still required before real data.
 
-Not built yet: Phase 7 (AWS)., admin screens (Phase 5), Cognito sign-in (Phase 7).
+Not done yet: running in AWS. Phase 7 is written in `infra/` and the code, but nothing is applied until the AWS accounts exist (see `infra/README.md`).
 `legacy/supabase-prototype/` holds the earlier prototype for reference only.
 
 ## Layout
