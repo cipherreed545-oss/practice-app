@@ -24,7 +24,8 @@ PATTERNS = {
     "password value": re.compile(r"(password|passwd|secret)[\"']?\s*[=:]\s*[\"'][^\"'\s]{8,}[\"']", re.I),
 }
 FORBIDDEN_FILES = re.compile(r"(^|/)(\.env(\..+)?|.*\.pem|.*\.key|id_rsa|.*\.tfvars|.*\.tfstate)$")
-ALLOWED_FILES = {".env.example"}
+# The RDS certificate bundle is AWS's public certificates (no keys); tests/test_infra.py checks that.
+ALLOWED_FILES = {".env.example", "api/certs/rds-global-bundle.pem"}
 # (file, text) pairs that are known and harmless.
 ALLOWED_LINES = [
     ("docker-compose.yml", "POSTGRES_PASSWORD: postgres"),

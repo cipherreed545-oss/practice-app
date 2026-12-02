@@ -1,0 +1,10 @@
+# Everything is excluded unless listed below: the image gets only what the API needs.
+*
+!package.json
+!package-lock.json
+!api/package.json
+!api/src/
+!api/certs/
+!shared/package.json
+!shared/src/
+!config/consent_notices.json

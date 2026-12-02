@@ -124,3 +124,31 @@ jobs:
           cache-dependency-path: requirements-infra.txt
       - run: python -m pip install -r requirements-infra.txt
       - run: make infra-check PYTHON=python
+
+  image:
+    name: API container image (build, scan, smoke checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Built and checked only; nothing is pushed anywhere and no AWS credentials exist here.
+    env:
+      TRIVY_VERSION: "0.76.2"
+      TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -f api/Dockerfile -t practice-api:ci .
+      - name: Install Trivy (checked download)
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy"
+          cd "$RUNNER_TEMP/trivy"
+          curl -fsSL -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check --strict
+          tar xzf trivy.tar.gz trivy
+          echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
+      - name: Scan for known problems (fail on high or critical with a fix available)
+        run: trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress practice-api:ci
+      - name: Smoke checks
+        run: bash scripts/image_smoke.sh practice-api:ci
