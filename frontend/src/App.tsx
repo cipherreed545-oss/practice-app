@@ -6,6 +6,7 @@ import { ChoosePracticePage } from './pages/ChoosePracticePage.tsx';
 import { PatientPage } from './pages/PatientPage.tsx';
 import { PatientsPage } from './pages/PatientsPage.tsx';
 import { SignInPage } from './pages/SignInPage.tsx';
+import { SignedInPage } from './pages/SignedInPage.tsx';
 import { ExistingVisitPage, NewVisitPage } from './pages/VisitPage.tsx';
 import { ReviewQueuePage } from './pages/ReviewQueuePage.tsx';
 import { PeoplePage } from './pages/PeoplePage.tsx';
@@ -18,6 +19,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/signed-in" element={<SignedInPage />} />
       <Route path="/" element={<SignedIn><ChoosePracticePage /></SignedIn>} />
       <Route path="/practices/:orgId/patients" element={<SignedIn><PatientsPage /></SignedIn>} />
       <Route path="/practices/:orgId/patients/:patientId" element={<SignedIn><PatientPage /></SignedIn>} />

@@ -3,20 +3,36 @@
 // The content security policy lets the page run only its own code from its own site:
 // - scripts, styles and fonts: this site only (the build has no inline scripts or styles; a test checks);
 // - images: this site, plus blob: for scan images shown from memory;
-// - connections: this site only (the API is on the same site);
+// - connections: this site (the API is on the same site) and, in builds that sign in with Cognito,
+//   that one Cognito sign-in address (to fetch, renew and revoke tokens);
 // - nothing may put the app inside a frame, and forms post only here.
-export const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' blob:",
-  "connect-src 'self'",
-  "font-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
+/** A Cognito managed login address, for example practice-staging.auth.ap-south-1.amazoncognito.com. */
+const COGNITO_DOMAIN = /^[a-z0-9-]+\.auth\.[a-z0-9-]+\.amazoncognito\.com$/;
+
+export function contentSecurityPolicy(cognitoDomain?: string): string {
+  if (cognitoDomain && !COGNITO_DOMAIN.test(cognitoDomain)) {
+    throw new Error(`Not a Cognito sign-in address: ${cognitoDomain}`);
+  }
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' blob:",
+    cognitoDomain ? `connect-src 'self' https://${cognitoDomain}` : "connect-src 'self'",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+/** The policy without Cognito (development and tests). */
+export const CONTENT_SECURITY_POLICY = contentSecurityPolicy();
+
+export function webSecurityHeaders(cognitoDomain?: string): Record<string, string> {
+  return { ...WEB_SECURITY_HEADERS, 'Content-Security-Policy': contentSecurityPolicy(cognitoDomain) };
+}
 
 export const WEB_SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': CONTENT_SECURITY_POLICY,

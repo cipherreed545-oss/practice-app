@@ -1,6 +1,6 @@
 // The only way the web app talks to the server. Adds the access token, turns error replies into
 // ApiError with the API's plain-English message, and signs out when the API says the token is no good.
-import { getToken, signOut } from './auth.ts';
+import { freshToken, signOut } from './auth.ts';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 async function send(path: string, method: string, body: BodyInit | undefined, contentType?: string): Promise<Response> {
   const headers: Record<string, string> = {};
-  const token = getToken();
+  const token = await freshToken();   // renewed first if about to run out (Cognito sign-in)
   if (token) headers.authorization = `Bearer ${token}`;
   if (contentType) headers['content-type'] = contentType;
   let res: Response;
