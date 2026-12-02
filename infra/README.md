@@ -11,9 +11,11 @@ Staging holds **dummy data only**. Everything is in Mumbai (`ap-south-1`).
 | `bootstrap/` | The private, encrypted, versioned S3 bucket where Terraform records what it has built (its "state"). Created once per account. |
 | `modules/kms/` | Three encryption keys we control, rotated every year: one for the database, one for scans and backups, one for logs. |
 | `modules/network/` | The private network (VPC) in two availability zones (two separate data centres): public subnets for the load balancer, private subnets for the API, isolated subnets for the database. |
+| `modules/database/` | PostgreSQL 16 (RDS) in the isolated subnets: encrypted, refuses unencrypted connections, logs no statements or row values, daily backups with 7 days of point-in-time recovery, deletion protection. Passwords live only in Secrets Manager. |
+| `modules/scan_bucket/` | The private, encrypted, versioned S3 bucket for scanned pages; HTTPS only and our key only. (Not named `scans/`: `.gitignore` keeps folders of that name out of Git so real scans can never be committed.) |
 | `envs/staging/` | Staging: puts the modules together, tags everything, refuses any account but staging. |
 
-Later steps add the database, sign-in (Cognito), the API containers, the web app and the deploy pipeline (see PLAN.md, Phase 7).
+Later steps add sign-in (Cognito), the API containers, the web app and the deploy pipeline (see PLAN.md, Phase 7).
 
 ## Rules
 
@@ -45,6 +47,13 @@ You need: Terraform (`brew install hashicorp/tap/terraform`; the version is in `
    terraform apply -var-file=staging.tfvars
    ```
 
+## The database
+
+- **Nobody can connect yet.** Port 5432 is open only to the security groups listed in `allowed_security_group_ids`, and the API's group arrives in step 7.5.
+- **Passwords:** RDS creates and keeps the administrator password in Secrets Manager. The `migrator` and `practice_app` passwords are generated when you apply and written straight into Secrets Manager; Terraform never stores them. Creating those two roles in the database and running the migrations is a one-off task in step 7.6.
+- **Stopping it when staging is idle:** `aws rds stop-db-instance --db-instance-identifier practice-staging` saves the hourly charge (storage is still charged). AWS starts it again by itself after 7 days.
+- **Deletion protection is on.** To tear staging down, first set `deletion_protection = false` in the database module call, apply, then destroy. A final snapshot is kept.
+
 ## The NAT gateway switch
 
 The API containers sit in private subnets. To reach AWS services such as Cognito they need a NAT gateway, which costs money every hour it exists (about $1.40 a day in Mumbai; check current prices). Staging keeps it **off** (`enable_nat = false`) and turns it on only while the app is running:
@@ -54,7 +63,7 @@ terraform apply -var-file=staging.tfvars -var enable_nat=true    # before using 
 terraform apply -var-file=staging.tfvars -var enable_nat=false   # when finished
 ```
 
-## Estimated monthly cost (staging baseline, estimates to confirm in the AWS Pricing Calculator)
+## Estimated monthly cost (staging so far, estimates to confirm in the AWS Pricing Calculator)
 
 | Item | Estimate |
 |---|---|
@@ -63,7 +72,10 @@ terraform apply -var-file=staging.tfvars -var enable_nat=false   # when finished
 | Three encryption keys | about $3 |
 | Network flow logs (light traffic, 30 days) | about $1–3 |
 | NAT gateway, only while switched on | about $1.40 a day, plus data |
-| **Total with NAT off** | **about $5–8 a month** |
+| Database `db.t4g.micro`, one zone, 20 GB | about $18 (less while stopped) |
+| Secrets Manager (3 passwords) | about $1.20 |
+| Scans bucket and database logs (dummy data) | about $1–2 |
+| **Total with NAT off** | **about $25–30 a month** |
 
 Interface endpoints (private access to Secrets Manager, ECR and logs) are off in staging; each would add about $8 per zone per month. Production turns them on.
 
