@@ -27,6 +27,8 @@ export interface AppDeps {
   idp: IdentityProvider;
   /** Development only: the accounts the dummy-user sign-in offers, besides the fixed dummy users. */
   devAccounts?: () => { id: string; email: string }[];
+  /** Development only: accounts the local stand-in for Cognito has turned off (removed people). */
+  devIsDisabled?: (userId: string) => boolean;
   /** Present only in development mode: signs a token for a dummy user. */
   devSign?: (userId: string) => Promise<string>;
   /** Requests per person; defaults to 600 a minute. */
@@ -135,7 +137,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'Not found.' }));
 
   app.register(healthRoutes);
-  if (deps.devSign) app.register(devRoutes, { sign: deps.devSign, accounts: deps.devAccounts ?? (() => []) });
+  if (deps.devSign) {
+    app.register(devRoutes, { sign: deps.devSign, accounts: deps.devAccounts ?? (() => []), isDisabled: deps.devIsDisabled ?? (() => false) });
+  }
   app.register(meRoutes);
   app.register(patientRoutes);
   app.register(consentRoutes);

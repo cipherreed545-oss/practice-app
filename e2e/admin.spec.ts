@@ -1,6 +1,6 @@
 // Phase 5 in a real browser: an admin invites a practitioner, who adds identity details and consent;
-// data entry cannot see the name; the admin removes the practitioner, who is locked out at once;
-// practice B sees none of it. Dummy people and identities only.
+// data entry cannot see the name; the admin removes the practitioner, who is locked out at once and,
+// with no practice left, is no longer offered at sign-in (F17); practice B sees none of it. Dummy people and identities only.
 import { expect, test, type Page } from '@playwright/test';
 import { PRACTICE_A, PRACTICE_B, signInAs, signOut } from './helpers.ts';
 
@@ -8,11 +8,11 @@ const EMAIL = 'e2e.practitioner@example.test';
 const NAME = 'Dr E2E (dummy)';
 const PATIENT_NAME = 'Dummy E2E Person';
 
-async function apiGet(page: Page, url: string) {
-  return page.evaluate(async (u) => {
-    const res = await fetch(u, { headers: { authorization: `Bearer ${sessionStorage.getItem('practice.accessToken')}` } });
+async function apiGet(page: Page, url: string, token?: string) {
+  return page.evaluate(async ([u, t]) => {
+    const res = await fetch(u!, { headers: { authorization: `Bearer ${t ?? sessionStorage.getItem('practice.accessToken')}` } });
     return { status: res.status, body: await res.text() };
-  }, url);
+  }, [url, token] as const);
 }
 
 test('people, identity details and consent, end to end', async ({ page }) => {
@@ -53,6 +53,8 @@ test('people, identity details and consent, end to end', async ({ page }) => {
   await page.getByRole('link', { name: '← Patients' }).click();
   await page.getByRole('region', { name: 'Find by name' }).getByLabel(/Patient's name/).fill('e2e person');
   await expect(page.getByRole('link', { name: PATIENT_NAME })).toBeVisible();
+  // Kept to show below that the sign-in they already hold stops working when they are removed.
+  const practitionerToken = (await page.evaluate(() => sessionStorage.getItem('practice.accessToken')))!;
   await signOut(page);
 
   // Data entry sees the consent status but never the name.
@@ -86,12 +88,12 @@ test('people, identity details and consent, end to end', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Removed' })).toContainText(EMAIL);
   await signOut(page);
 
-  await page.getByRole('button', { name: `${EMAIL} (invited)` }).click();
-  await expect(page.getByText('You are not a member of any practice yet. Ask your practice admin to add you.')).toBeVisible();
-  expect((await apiGet(page, `/api/practices/${PRACTICE_A}/patients`)).status).toBe(404);
-  await page.goto(patientUrl);
-  await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  // The sign-in they already held is refused at once, and with no practice left their account is
+  // turned off, so the sign-in page no longer offers them.
+  expect((await apiGet(page, `/api/practices/${PRACTICE_A}/patients`, practitionerToken)).status).toBe(404);
+  expect((await apiGet(page, `/api/practices/${PRACTICE_A}/patients/${patientUrl.split('/patients/')[1]}`, practitionerToken)).status).toBe(404);
+  await expect(page.getByRole('button', { name: 'Practice A admin' })).toBeVisible();
+  await expect(page.getByRole('button', { name: `${EMAIL} (invited)` })).toHaveCount(0);
 
   // Practice B sees none of it.
   await signInAs(page, 'Practice B admin');

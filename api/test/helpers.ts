@@ -6,7 +6,7 @@ import { createDevAuth, createVerifier } from '../src/auth.ts';
 import type { Config, DbSettings } from '../src/config.ts';
 import { createDb, createPool } from '../src/db.ts';
 import { s3Storage } from '../src/storage.ts';
-import { devIdentityProvider } from '../src/idp.ts';
+import { devIdentityProvider, type IdentityProvider } from '../src/idp.ts';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,13 +35,18 @@ const baseConfig = (authMode: 'dev' | 'cognito'): Config => ({
 });
 
 /** An app in development-login mode, with a pool the test can inspect. */
-export async function devApp(opts: { poolSize?: number; logger?: object; rateLimit?: { max: number; windowMs: number } } = {}) {
+export async function devApp(opts: {
+  poolSize?: number; logger?: object; rateLimit?: { max: number; windowMs: number };
+  /** Replace some sign-in provider calls, for example to record them or make them fail. */
+  idp?: Partial<IdentityProvider>;
+} = {}) {
   const pool = createPool(dbSettings, opts.poolSize ?? 5);
   const dev = await createDevAuth();
   // Each test app gets its own throwaway stand-in for Cognito.
-  const idp = devIdentityProvider(join(mkdtempSync(join(tmpdir(), 'practice-idp-')), 'accounts.json'));
+  const local = devIdentityProvider(join(mkdtempSync(join(tmpdir(), 'practice-idp-')), 'accounts.json'));
+  const idp = { ...local, ...opts.idp };
   const app = buildApp({ config: baseConfig('dev'), db: createDb(pool), storage: storageForTests.storage, idp, verifier: dev.verifier,
-    devSign: dev.sign, devAccounts: idp.accounts, logger: opts.logger ?? false, rateLimit: opts.rateLimit ?? { max: 100_000, windowMs: 60_000 } });
+    devSign: dev.sign, devAccounts: idp.accounts, devIsDisabled: idp.isDisabled, logger: opts.logger ?? false, rateLimit: opts.rateLimit ?? { max: 100_000, windowMs: 60_000 } });
   const login = async (key: string) => {
     const res = await app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId: user(key) } });
     return (res.json() as { accessToken: string }).accessToken;
@@ -63,7 +68,8 @@ export async function cognitoLikeApp() {
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'RS256', use: 'sig' };
   const verifier = createVerifier({ issuer: FAKE_COGNITO_ISSUER, clientId: FAKE_CLIENT_ID, key: createLocalJWKSet({ keys: [jwk] }) });
   const pool: pg.Pool = createPool(dbSettings, 2);
-  const idp = { createUser: async () => { throw new Error('not used in these tests'); } };
+  const notUsed = async () => { throw new Error('not used in these tests'); };
+  const idp = { createUser: notUsed, disableUser: notUsed, enableUser: notUsed };
   const app = buildApp({ config: baseConfig('cognito'), db: createDb(pool), storage: storageForTests.storage, idp, verifier, logger: false });
 
   async function token(
