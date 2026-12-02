@@ -13,6 +13,8 @@ import type { NewVisit, SavedVisit, SentBack, Timeline, TimelineEntry, Visit, Vi
 import { HttpError, notFound } from '../errors.ts';
 import { inPractice, logAccess, type PracticeContext } from '../practice.ts';
 import { checkVisitData } from '../visitSchema.ts';
+import { findIdentifiers, type RecordedIdentity } from '../identifierCheck.ts';
+import { IDENTITY_ROLES } from './identity.ts';
 import { patientParams, uuid } from './schemas.ts';
 
 const EARLIEST_DATE = '1900-01-01';
@@ -43,7 +45,8 @@ export const visitResponse = {
   type: 'object',
   additionalProperties: false,
   required: ['id', 'patientId', 'patientCode', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'data',
-    'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'verifiedAt', 'createdAt', 'version', 'reviews', 'scanIds'],
+    'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'verifiedAt', 'createdAt', 'version', 'reviews', 'scanIds',
+    'possibleIdentifiers'],
   properties: {
     id: { type: 'string' }, patientId: { type: 'string' }, patientCode: { type: 'string' },
     visitDate: { type: 'string' }, visitType: { type: 'string' }, entryMode: { type: 'string' },
@@ -54,6 +57,7 @@ export const visitResponse = {
     verifiedAt: { type: ['string', 'null'], format: 'date-time' },
     createdAt: { type: 'string', format: 'date-time' }, version: { type: 'string' },
     scanIds: { type: 'array', items: { type: 'string' } },
+    possibleIdentifiers: { type: ['array', 'null'], items: { type: 'string' } },
     reviews: {
       type: 'array',
       items: {
@@ -162,13 +166,26 @@ async function warningsFor(ctx: PracticeContext, patientId: string, visitId: str
 
 const REVIEW_COLUMNS = `action, note, by_user as "byUser", at`;
 
+/** Practitioners and admins only: places in the visit's text where the patient's recorded name or phone
+ *  appears (security review F3). Null for data entry, decided by role alone, so that nothing in the reply
+ *  depends on a name they may not read. The name and phone never leave the API. */
+async function possibleIdentifiers(ctx: PracticeContext, visit: Omit<Visit, 'reviews' | 'possibleIdentifiers'>): Promise<string[] | null> {
+  if (!(IDENTITY_ROLES as readonly string[]).includes(ctx.role)) return null;
+  const r = await ctx.tx.query<RecordedIdentity>(
+    'select full_name as "fullName", phone from patient_identity where patient_id = $1 and org_id = $2', [visit.patientId, ctx.orgId]);
+  return findIdentifiers(r.rows[0] ?? null, visit);
+}
+
+export const IDENTIFIER_WARNING =
+  "This visit may contain the patient's name or phone number. The places are marked on the visit; replace them with [name].";
+
 export async function loadVisit(ctx: PracticeContext, visitId: string): Promise<Visit> {
-  const r = await ctx.tx.query<Omit<Visit, 'reviews'>>(`select ${VISIT_COLUMNS} ${FROM_VISITS} where v.id = $1 and v.org_id = $2`, [visitId, ctx.orgId]);
+  const r = await ctx.tx.query<Omit<Visit, 'reviews' | 'possibleIdentifiers'>>(`select ${VISIT_COLUMNS} ${FROM_VISITS} where v.id = $1 and v.org_id = $2`, [visitId, ctx.orgId]);
   const visit = r.rows[0];
   if (!visit) throw notFound();
   const reviews = await ctx.tx.query<VisitReview>(
     `select ${REVIEW_COLUMNS} from visit_reviews where org_id = $1 and visit_id = $2 order by seq`, [ctx.orgId, visitId]);
-  return { ...visit, reviews: reviews.rows };
+  return { ...visit, reviews: reviews.rows, possibleIdentifiers: await possibleIdentifiers(ctx, visit) };
 }
 
 export type LatestReview = VisitReview & { visitId: string; changedSince: boolean };
@@ -236,7 +253,9 @@ export async function visitRoutes(app: FastifyInstance) {
           [ctx.orgId, patientId, body.visitDate, body.visitType, body.entryMode, body.schemaVersion, data,
             body.sourceText ?? null, body.sourcePageRef ?? null, body.scanIds ?? []],
         );
-        return { visit: await loadVisit(ctx, r.rows[0]!.id), warnings };
+        const visit = await loadVisit(ctx, r.rows[0]!.id);
+        if (visit.possibleIdentifiers?.length) warnings.push(IDENTIFIER_WARNING);
+        return { visit, warnings };
       });
       return reply.code(201).send(saved);
     },
@@ -315,6 +334,7 @@ export async function visitRoutes(app: FastifyInstance) {
         if (current.status === 'verified' && visit.status === 'draft') {
           warnings.unshift('This visit went back to draft and needs verifying again.');
         }
+        if (visit.possibleIdentifiers?.length) warnings.push(IDENTIFIER_WARNING);
         return { visit, warnings };
       }),
   );
@@ -327,7 +347,7 @@ export async function visitRoutes(app: FastifyInstance) {
         const patientId = request.params.patientId;
         const code = await patientCode(ctx, patientId);
         await logAccess(ctx, 'timeline', { patientId });
-        const r = await ctx.tx.query<Visit>(
+        const r = await ctx.tx.query<Omit<Visit, 'reviews' | 'possibleIdentifiers'>>(
           `select ${VISIT_COLUMNS} ${FROM_VISITS}
             where v.org_id = $1 and v.patient_id = $2
             order by v.visit_date, v.created_at, v.id`,

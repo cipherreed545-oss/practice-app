@@ -97,6 +97,8 @@ describe('data entry', () => {
       expect(res.body, url).not.toMatch(SECRETS);
       expect(res.body, url).not.toMatch(/fullName|full_name|"phone"|"address"/);
     }
+    // Nor whether a visit's text matches the name (security review F3): always null for data entry.
+    expect((await as('a_entry').get(`/api/practices/${A}/visits/${visit.json().visit.id}`)).json().possibleIdentifiers).toBeNull();
   });
 
   it('and practitioners see them only on the identity endpoints', async () => {

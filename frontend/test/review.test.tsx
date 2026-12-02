@@ -29,7 +29,7 @@ function draft(over: Partial<Visit> = {}): Visit {
     id: VID, patientId: PID, patientCode: 'P001', visitDate: '2020-01-10', visitType: 'first_visit', entryMode: 'historical',
     status: 'draft', schemaVersion: '2.0', data: { complaints: { items: [{ complaint: 'cough' }] } },
     sourceText: '[name] c/o cough. 1-1-1 x 7 दि', sourcePageRef: 'File 1, page 3', dataOrigin: 'manual',
-    enteredBy: ENTRY, verifiedBy: null, verifiedAt: null, createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], ...over,
+    enteredBy: ENTRY, verifiedBy: null, verifiedAt: null, createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], possibleIdentifiers: [], ...over,
   };
 }
 
@@ -147,5 +147,57 @@ describe('reviewing a visit', () => {
     expect(await screen.findByText(/verified by you on 7 Jan 2026/)).toBeInTheDocument();
     expect(screen.getByText(/Changing anything sends this visit back to draft/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
+  });
+});
+
+describe('possible names in a visit (security review F3)', () => {
+  const flaggedVisit = () => draft({ possibleIdentifiers: ['source_text', 'complaints.items.complaint'] });
+
+  it('shows a practitioner where, and asks before verifying', async () => {
+    signedIn();
+    const calls = fakeApi({
+      'GET /api/me': { body: mePract },
+      [`GET ${visitApi}`]: { body: flaggedVisit() },
+      [`POST ${visitApi}/verify`]: { body: draft({ status: 'verified', verifiedBy: PRACT }) },
+      [`GET /api/practices/${A}/review-queue`]: { body: queue },
+    });
+    renderAt(`/practices/${A}/visits/${VID}?from=review`);
+    const warning = await screen.findByText(/This visit may contain the patient's name or phone number/);
+    expect(warning.closest('[role="note"]')).toHaveTextContent('in: Original text, as written; Complaints: Complaint.');
+    expect(screen.getAllByText('· may contain a name or phone number')).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    const ask = screen.getByRole('alertdialog', { name: 'Verify anyway?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Go back' }));
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verify anyway' }));
+    expect(await screen.findByText('Verified the visit on 10 Jan 2020 (patient P001).')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
+
+  it('verifies without asking when nothing was found', async () => {
+    signedIn();
+    const calls = fakeApi({
+      'GET /api/me': { body: mePract },
+      [`GET ${visitApi}`]: { body: draft({ possibleIdentifiers: [] }) },
+      [`POST ${visitApi}/verify`]: { body: draft({ status: 'verified', verifiedBy: PRACT }) },
+      [`GET /api/practices/${A}/review-queue`]: { body: queue },
+    });
+    renderAt(`/practices/${A}/visits/${VID}?from=review`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Verify' }));
+    expect(await screen.findByText('Verified the visit on 10 Jan 2020 (patient P001).')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+    expect(screen.queryByText(/may contain the patient's name/)).not.toBeInTheDocument();
+  });
+
+  it('shows data entry nothing (the API sends them null)', async () => {
+    signedIn();
+    fakeApi({ 'GET /api/me': { body: meA }, [`GET ${visitApi}`]: { body: draft({ possibleIdentifiers: null }) } });
+    renderAt(`/practices/${A}/visits/${VID}`);
+    expect(await screen.findByText(/entered by you/)).toBeInTheDocument();
+    expect(screen.queryByText(/may contain/)).not.toBeInTheDocument();
   });
 });
