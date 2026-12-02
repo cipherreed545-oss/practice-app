@@ -13,9 +13,11 @@ interface Props {
   /** The practice's medicine names, suggested in the Medicine box. */
   medicines?: string[];
   onChange: (data: VisitData) => void;
+  /** Places whose saved text may contain the patient's name or phone (practitioners and admins only), such as "complaints.notes". */
+  flagged?: string[];
 }
 
-export function VisitForm({ config, data, visitType, readOnly = false, medicines, onChange }: Props) {
+export function VisitForm({ config, data, visitType, readOnly = false, medicines, onChange, flagged = [] }: Props) {
   const suggestions = medicines ?? config.formulary;
   const sections = config.sections.filter((s) => !(s.first_only && visitType === 'follow_up'));
   return (
@@ -37,9 +39,14 @@ export function VisitForm({ config, data, visitType, readOnly = false, medicines
               {s.first_only && <span className="muted"> (first visit only)</span>}
             </legend>
             <div className="grid">
-              {fields.map((f) => (
-                <FieldInput key={f.id} field={f} value={values[f.id]} formulary={suggestions} onChange={(v) => set(f.id, v)} name={`${s.id}.${f.id}`} />
-              ))}
+              {fields.map((f) => {
+                const place = top ? f.id : `${s.id}.${f.id}`;
+                const isFlagged = flagged.some((p) => p === place || p.startsWith(`${place}.`));
+                return (
+                  <FieldInput key={f.id} field={f} value={values[f.id]} formulary={suggestions} onChange={(v) => set(f.id, v)} name={`${s.id}.${f.id}`}
+                    flagged={isFlagged} />
+                );
+              })}
             </div>
           </fieldset>
         );
@@ -58,12 +65,19 @@ function offered(options: FormOption[], chosen: unknown): FormOption[] {
   return options.filter((o) => !o.retired || used.has(o.code));
 }
 
-function FieldInput({ field: f, value, formulary, onChange, name }: { field: FormField; value: Value; formulary: string[]; onChange: (v: Value) => void; name: string }) {
+type InputProps = { field: FormField; value: Value; formulary: string[]; onChange: (v: Value) => void; name: string; flagged?: boolean };
+
+/** Shown beside a box whose saved text may contain the patient's name or phone number. */
+const FLAG_NOTE = <span className="flag-note"> · may contain a name or phone number</span>;
+const flagClass = (base: string, flagged?: boolean) => (flagged ? `${base} flagged` : base);
+
+function FieldInput({ field: f, value, formulary, onChange, name, flagged }: InputProps) {
   const label = (
     <span>
       {f.label}
       {f.label_mr && <span lang="mr"> · {f.label_mr}</span>}
       {f.required && ' *'}
+      {flagged && FLAG_NOTE}
     </span>
   );
   switch (f.type) {
@@ -115,7 +129,7 @@ function FieldInput({ field: f, value, formulary, onChange, name }: { field: For
       );
     case 'textarea':
       return (
-        <label className="field wide">
+        <label className={flagClass('field wide', flagged)}>
           {label}
           <textarea rows={3} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
         </label>
@@ -128,10 +142,10 @@ function FieldInput({ field: f, value, formulary, onChange, name }: { field: For
         </label>
       );
     case 'rows':
-      return <RowsInput field={f} value={value} formulary={formulary} onChange={onChange} name={name} />;
+      return <RowsInput field={f} value={value} formulary={formulary} onChange={onChange} name={name} flagged={flagged} />;
     default:
       return (
-        <label className="field">
+        <label className={flagClass('field', flagged)}>
           {label}
           <input type="text" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
         </label>
@@ -139,13 +153,13 @@ function FieldInput({ field: f, value, formulary, onChange, name }: { field: For
   }
 }
 
-function RowsInput({ field: f, value, formulary, onChange, name }: { field: FormField; value: Value; formulary: string[]; onChange: (v: Value) => void; name: string }) {
+function RowsInput({ field: f, value, formulary, onChange, name, flagged }: InputProps) {
   const rows = Array.isArray(value) && value.length > 0 ? (value as VisitData[]) : [{}];
   const singular = f.label.toLowerCase().replace(/s$/, '');
   const listId = `${name}-formulary`;
   return (
-    <div className="field wide rows" role="group" aria-label={f.label}>
-      <span>{f.label}</span>
+    <div className={flagClass('field wide rows', flagged)} role="group" aria-label={f.label}>
+      <span>{f.label}{flagged && FLAG_NOTE}</span>
       {formulary.length > 0 && (f.cols ?? []).some((c) => c.id === 'medicine') && (
         <datalist id={listId}>
           {formulary.map((m) => <option key={m} value={m} />)}

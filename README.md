@@ -43,6 +43,7 @@ Saving a visit can return `warnings` (for example a follow-up dated before the f
 
 Phase 3 (verification) is built. Its "Done when" is proven by a browser test: a practitioner finds a draft in the review queue, sends it back with a note, the operator fixes it, the practitioner verifies it; data entry has no Verify button and the API refuses them; practice B sees none of it.
 - Screens: "Review queue (n)" for practitioners and admins, grouped by patient; a review view with the paper record's original text beside the form; Verify, Save changes and verify, and Send back with a note; names of who entered, verified and sent back; review history on each visit.
+- Possible names (security review F3): practitioners and admins see a warning when a visit's text contains the patient's recorded name or phone number, with the boxes marked, and Verify asks first. Data entry is never told. It cannot find a name written in another script.
 
 Phase 4 (scans) is built. Its "Done when" is proven by a browser test (`e2e/scans.spec.ts`): pages are uploaded, shown beside the form, linked to a visit and reviewed, and practice B gets "Not found" for practice A's image by any address.
 - Screens: "Scanned pages" on the patient page (upload many pages at once in name order, thumbnails, identity pages, rotate, withdraw); a page viewer beside the form during historical entry and review (zoom, fit to width, rotate, previous and next page, "This page belongs to this visit", page reference filled in from the linked pages).
