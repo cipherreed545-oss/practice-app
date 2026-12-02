@@ -30,8 +30,28 @@ provider "aws" {
   }
 }
 
+# CloudFront's web firewall must live in us-east-1 (AWS's design). It holds no patient data;
+# AWS_SETUP.md's region guardrail makes an exception for it.
+provider "aws" {
+  alias               = "us_east_1"
+  region              = "us-east-1"
+  allowed_account_ids = [var.account_id]
+  default_tags {
+    tags = {
+      project    = "practice-app"
+      env        = "staging"
+      owner      = var.owner
+      data       = "dummy-only"
+      managed_by = "terraform"
+    }
+  }
+}
+
 locals {
   name = "practice-staging"
+  # Known in advance (prefix and region), so the web app's security headers and Cognito's return
+  # addresses can refer to each other without a loop.
+  cognito_domain = "practice-staging.auth.ap-south-1.amazoncognito.com"
 }
 
 module "kms" {
@@ -73,10 +93,9 @@ module "signin" {
   source        = "../../modules/signin"
   name          = local.name
   domain_prefix = "practice-staging"
-  # The web app's address on CloudFront is added in step 7.5. Until then, only a web app running on
-  # this computer (npm run dev) can sign in against staging, for testing.
-  callback_urls = ["http://localhost:5173/signed-in"]
-  logout_urls   = ["http://localhost:5173/"]
+  # The web app on CloudFront, and (staging only) a web app running on this computer for testing.
+  callback_urls = ["https://${module.web.domain_name}/signed-in", "http://localhost:5173/signed-in"]
+  logout_urls   = ["https://${module.web.domain_name}/", "http://localhost:5173/"]
 }
 
 module "api" {
@@ -101,4 +120,20 @@ module "api" {
   desired_count      = var.api_count
   image_tag          = var.api_image_tag
   log_retention_days = 30
+}
+
+module "web" {
+  source = "../../modules/web"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+  name           = local.name
+  env            = "staging"
+  alb_arn        = module.api.alb_arn
+  cognito_domain = local.cognito_domain
+  # Decision 2026-12-03: India only. Until the company domain exists, the hop to the internal load
+  # balancer is HTTP inside AWS (staging only; production refuses it).
+  allowed_countries   = ["IN"]
+  api_origin_protocol = "http-only"
 }

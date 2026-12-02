@@ -235,3 +235,56 @@ def test_scan_images_are_for_the_api_role_only():
     assert 'sid       = "ImagesForTheApiOnly"' in deny
     assert 'variable = "aws:PrincipalArn"' in deny and "ArnNotLike" in deny
     assert re.search(r"object_access_role_arns\s*=\s*\[module\.api\.role_arn\]", STAGING)
+
+
+# ---- the front door (step 7.5b, security review F8, F10) ------------------------------------------
+
+WEB = (INFRA / "modules" / "web" / "main.tf").read_text(encoding="utf-8")
+DIST = _block(WEB, 'resource "aws_cloudfront_distribution" "this"')
+WAF = _block(WEB, 'resource "aws_wafv2_web_acl" "this"')
+
+
+def test_the_site_serves_india_only_by_default_and_staging_says_so():
+    variables = (INFRA / "modules" / "web" / "variables.tf").read_text(encoding="utf-8")
+    assert re.search(r'variable "allowed_countries" \{.*?default\s*=\s*\["IN"\]', variables, re.S)
+    assert re.search(r'restriction_type\s*=\s*"whitelist"\s*\n\s*locations\s*=\s*var\.allowed_countries', DIST)
+    assert re.search(r'allowed_countries\s*=\s*\["IN"\]', _block(STAGING, 'module "web"'))
+
+
+def test_the_api_is_never_cached_and_reached_privately():
+    api = _block(DIST, "ordered_cache_behavior")
+    assert 'path_pattern             = "/api/*"' in api
+    assert "data.aws_cloudfront_cache_policy.disabled.id" in api
+    assert 'viewer_protocol_policy   = "https-only"' in api
+    assert "vpc_origin_config" in DIST
+    assert re.search(r'viewer_protocol_policy\s*=\s*"redirect-to-https"', _block(DIST, "default_cache_behavior"))
+
+
+def test_production_refuses_http_to_the_api():
+    pre = _block(DIST, "precondition")
+    assert 'var.env != "production" || var.api_origin_protocol == "https-only"' in pre
+
+
+def test_only_this_distribution_reads_the_web_app_bucket():
+    doc = _block(WEB, 'data "aws_iam_policy_document" "web"')
+    assert '"cloudfront.amazonaws.com"' in doc
+    assert "values   = [aws_cloudfront_distribution.this.arn]" in doc
+    block = _block(WEB, 'resource "aws_s3_bucket_public_access_block" "web"')
+    assert block.count("= true") == 4
+
+
+def test_the_web_firewall_has_the_managed_rules_and_a_per_address_api_limit():
+    for group in ("AWSManagedRulesCommonRuleSet", "AWSManagedRulesKnownBadInputsRuleSet", "AWSManagedRulesAmazonIpReputationList"):
+        assert f'name        = "{group}"' in WAF, group
+    rate = _block(WAF, "rate_based_statement")
+    assert 'aggregate_key_type    = "IP"' in rate and 'search_string         = "/api/"' in rate
+    assert "web_acl_id          = aws_wafv2_web_acl.this.arn" in DIST
+    # Only the 8 KB body rule is relaxed, to count.
+    overrides = re.findall(r'rule_action_override \{\s*name = "([A-Za-z_]+)"\s*action_to_use \{\s*(\w+)', WAF)
+    assert overrides == [("SizeRestrictions_BODY", "count")]
+
+
+def test_cognito_sends_people_back_to_the_site():
+    signin = _block(STAGING, 'module "signin"')
+    assert '"https://${module.web.domain_name}/signed-in"' in signin
+    assert re.search(r'cognito_domain\s*=\s*"practice-staging\.auth\.ap-south-1\.amazoncognito\.com"', STAGING)
