@@ -125,7 +125,7 @@ make db-stop
 `make test` runs the Python database tests, the API tests and the web app tests. `make e2e` runs the browser test of the whole app against its own database (`practice_e2e`) and ports (3100, 5174); the first time, run `npx playwright install chromium`. `make check` also type-checks the TypeScript.
 
 ### Automatic checks on GitHub
-Every pull request and every merge to `main` runs `make check`, `make test` and `make e2e` on a fresh GitHub Linux machine (`.github/workflows/ci.yml`), with dummy data only and no secrets. Results show as a green tick or red cross on the pull request; click it for the log. When a browser test fails, the run's page offers `e2e-traces` to download (kept 7 days); open a trace with `npx playwright show-trace <file>.zip`. Do not merge a pull request with a red cross: GitHub's Free plan cannot enforce this for private repositories.
+Every pull request and every merge to `main` runs `make check`, `make test`, `make e2e` and `make infra-check` (the Terraform in `infra/`, checked without any AWS access) on a fresh GitHub Linux machine (`.github/workflows/ci.yml`), with dummy data only and no secrets. Results show as a green tick or red cross on the pull request; click it for the log. When a browser test fails, the run's page offers `e2e-traces` to download (kept 7 days); open a trace with `npx playwright show-trace <file>.zip`. Do not merge a pull request with a red cross: GitHub's Free plan cannot enforce this for private repositories.
 
 ### Run the API locally
 Needs Node 24 (`nvm install 24 && nvm use`; the version is in `.nvmrc`).

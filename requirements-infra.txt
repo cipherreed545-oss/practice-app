@@ -1,0 +1,2 @@
+# Infrastructure checks (make infra-check). Same versions locally and in CI.
+checkov==3.4.3
