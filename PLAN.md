@@ -37,7 +37,7 @@ Prompt: "Add practice admin screens: invite users and set roles, manage the form
 Prompt: "Review the whole project for security. Check row-level security on every table and storage rule, add multi-factor login for practitioners, logging of record views, security headers, input validation, backups and point-in-time recovery settings, and a breach-response runbook. Produce a checklist against the DPDP Rules, noting what a lawyer must confirm."
 Done when: review findings are fixed; a lawyer has reviewed consent and retention wording.
 
-## Phase 7: AWS deployment, CI/CD and monitoring
+## Phase 7: AWS deployment, CI/CD and monitoring (WRITTEN for staging and production in `infra/` and `.github/workflows/`; nothing applied until the AWS accounts and the company domain exist; see `infra/README.md`)
 Prompt: "Read DEPLOYMENT.md. Plan and implement the Terraform for the staging account first: VPC, RDS, Cognito, S3, ECR, ECS, load balancer, CloudFront, WAF, with GitHub Actions deploying via OIDC. Then add migrations, smoke tests, alarms and dashboards. Repeat for production behind a manual approval. Do not use any real data."
 Done when: a merge to main deploys to staging automatically, production deploys after approval, alarms fire in a test, and a backup restore drill has passed.
 

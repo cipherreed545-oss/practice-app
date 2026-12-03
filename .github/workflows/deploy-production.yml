@@ -1,0 +1,141 @@
+# Release to production: started by hand only (decision 2026-12-03). Actions > Deploy to production >
+# Run workflow, then give the full commit id and type "release to production".
+#
+# GitHub's Free plan cannot require an approver for a private repository, so the safeguards are here:
+#   - it never runs on its own (no push, no schedule, nothing after CI);
+#   - the commit must be on main, have passed CI, and have been released to staging successfully;
+#   - a database snapshot is taken before the migrations;
+#   - AWS accepts the job only from this repository's "production" deploy environment
+#     (infra/modules/deploy, in the production account).
+# Then the same steps as staging: images, database task (setup, migrate, check), API, web app.
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Full commit id (40 characters) to release; it must already be running in staging"
+        required: true
+        type: string
+      confirm:
+        description: 'Type exactly: release to production'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Check the commit may be released
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # to see the CI and staging results for the commit
+    env:
+      COMMIT: ${{ inputs.commit }}
+      CONFIRM: ${{ inputs.confirm }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The confirmation is typed exactly
+        run: |
+          [ "$CONFIRM" = "release to production" ] || { echo "Type exactly: release to production"; exit 1; }
+      - name: The commit is a full id on main
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Give the full 40-character commit id"; exit 1; }
+          git merge-base --is-ancestor "$COMMIT" origin/main || { echo "$COMMIT is not on main"; exit 1; }
+      - name: It passed CI and was released to staging
+        run: |
+          ci="$(gh run list --workflow CI --commit "$COMMIT" --branch main --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')"
+          [ "$ci" -gt 0 ] || { echo "CI has not passed for $COMMIT on main"; exit 1; }
+          staged="$(gh run list --workflow "Deploy to staging" --commit "$COMMIT" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')"
+          [ "$staged" -gt 0 ] || { echo "$COMMIT has not been released to staging successfully"; exit 1; }
+          echo "OK: $COMMIT is on main, passed CI and is running in staging"
+
+  release:
+    name: Release to production
+    needs: checks
+    if: vars.PROD_AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # the short-lived token AWS accepts instead of stored keys
+    env:
+      AWS_REGION: ap-south-1
+      COMMIT: ${{ inputs.commit }}
+      ECS_CLUSTER: ${{ vars.PROD_ECS_CLUSTER }}
+      API_SERVICE: ${{ vars.PROD_API_SERVICE }}
+      API_TASK_FAMILY: ${{ vars.PROD_API_TASK_FAMILY }}
+      DB_TASK_FAMILY: ${{ vars.PROD_DB_TASK_FAMILY }}
+      DB_TASK_SECURITY_GROUP: ${{ vars.PROD_DB_TASK_SECURITY_GROUP }}
+      DB_TASK_LOG_GROUP: ${{ vars.PROD_DB_TASK_LOG_GROUP }}
+      PRIVATE_SUBNETS: ${{ vars.PROD_PRIVATE_SUBNETS }}
+      WEB_BUCKET: ${{ vars.PROD_WEB_BUCKET }}
+      CF_DISTRIBUTION_ID: ${{ vars.PROD_CF_DISTRIBUTION_ID }}
+      DB_INSTANCE: ${{ vars.PROD_DB_INSTANCE }}
+      SNAPSHOT_PREFIX: practice-prod-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Sign in to AWS (no stored keys)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.PROD_AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: github-deploy-production
+          aws-region: ap-south-1
+      - name: Sign in to the image registry
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Build and push the images (from the same commit as staging)
+        env:
+          API_REPOSITORY: ${{ vars.PROD_API_ECR_REPOSITORY }}
+          DB_TASK_REPOSITORY: ${{ vars.PROD_DB_TASK_ECR_REPOSITORY }}
+        run: |
+          docker build -f api/Dockerfile -t "$API_REPOSITORY:$COMMIT" .
+          docker build -f db/Dockerfile -t "$DB_TASK_REPOSITORY:$COMMIT" .
+          docker push "$API_REPOSITORY:$COMMIT"
+          docker push "$DB_TASK_REPOSITORY:$COMMIT"
+          echo "API_IMAGE=$API_REPOSITORY:$COMMIT" >> "$GITHUB_ENV"
+          echo "DB_TASK_IMAGE=$DB_TASK_REPOSITORY:$COMMIT" >> "$GITHUB_ENV"
+
+      - name: Database snapshot before the migrations
+        run: python -I scripts/deploy.py snapshot
+
+      - name: Database (setup, migrate, check)
+        run: python -I scripts/deploy.py db
+
+      - name: API
+        run: python -I scripts/deploy.py api
+
+      - name: Build the web app
+        env:
+          VITE_COGNITO_DOMAIN: ${{ vars.PROD_COGNITO_DOMAIN }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.PROD_COGNITO_CLIENT_ID }}
+          VITE_SIGNIN_REDIRECT: ${{ vars.PROD_WEB_ADDRESS }}/signed-in
+        run: |
+          npm ci
+          npm run build -w frontend
+
+      - name: Web app
+        run: python -I scripts/deploy.py web frontend/dist

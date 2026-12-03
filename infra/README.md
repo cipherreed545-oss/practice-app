@@ -98,6 +98,16 @@ You need: Terraform (`brew install hashicorp/tap/terraform`; the version is in `
 - **Backups:** AWS Backup takes the database and the scans bucket every day (kept 35 days) and on the 1st of each month (kept a year), and copies each to Hyderabad. The region guardrail (AWS_SETUP.md step 6) must allow ap-south-2 (it is the planned disaster recovery region).
 - **The restore drill** (do it once staging runs, then every quarter in production): with the NAT on and the settings from `scripts/github_deploy_settings.sh` in your shell, plus `DB_INSTANCE=practice-staging DB_SECURITY_GROUP=<the database's security group> DB_SUBNET_GROUP=practice-staging DB_PARAMETER_GROUP=practice-staging-pg16 DB_TASK_IMAGE=<the latest db-task image>`, run `python3 scripts/restore_drill.py`. It restores a copy as of 15 minutes ago, checks it read-only, prints what to record, and deletes the copy. Keep the record with the security documents.
 
+## Releasing to production
+
+Production releases never run on their own (decision 2026-12-03; GitHub's Free plan cannot require an approver for a private repository). To release:
+
+1. Check the commit is running well in staging.
+2. On GitHub: Actions > **Deploy to production** > Run workflow. Give the **full commit id** and type **release to production**.
+3. The workflow first checks, without touching AWS, that the commit is on `main`, passed CI and was released to staging successfully. Then it builds both images from that commit, **takes a database snapshot** (`practice-prod-release-<commit>-<time>`), runs the database task (`setup`, `migrate`, `check`), updates the API (waiting until it is healthy) and uploads the web app.
+
+Release snapshots are kept until deleted by hand (the deploy role cannot delete them); review them now and then and remove ones older than 90 days. Settings come from repository variables prefixed `PROD_` (`scripts/github_deploy_settings.sh production`).
+
 ## Releasing to staging (step 7.6b)
 
 After the checks pass on `main`, `.github/workflows/deploy-staging.yml` releases the commit to staging: it builds and pushes both images, runs the database task (`setup`, `migrate`, `check`), points the API at the new image and waits until the load balancer reports it healthy, then builds the web app with the Cognito settings, uploads it and clears CloudFront's copy of `index.html`. It can also be started by hand (Actions > Deploy to staging > Run workflow).

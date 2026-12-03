@@ -108,3 +108,8 @@ output "api_task_family" {
 output "db_task_log_group" {
   value = module.db_task.log_group_name
 }
+
+output "database_instance_id" {
+  description = "GitHub variable PROD_DB_INSTANCE: the database the release snapshots first."
+  value       = module.database.instance_id
+}

@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
-# Prints the GitHub settings the staging deploy pipeline needs, from Terraform's outputs (Phase 7.6b).
-# Run after `terraform apply` in infra/envs/staging, signed in to AWS; read the commands, then run them.
-#   scripts/github_deploy_settings.sh            # prints the commands
-#   scripts/github_deploy_settings.sh | bash     # runs them (needs `gh auth login`)
-# These are ids and names, not secrets: the deploy pipeline has no stored keys or passwords.
+# Prints the GitHub settings a deploy pipeline needs, from Terraform's outputs (Phase 7.6b, production).
+# Run after `terraform apply` in infra/envs/<env>, signed in to that AWS account; read the commands,
+# then run them.
+#   scripts/github_deploy_settings.sh [staging|production]          # prints the commands
+#   scripts/github_deploy_settings.sh production | bash              # runs them (needs `gh auth login`)
+# Production variables are prefixed PROD_ (GitHub Free has no environment-only variables for private
+# repositories). These are ids and names, not secrets: the pipelines have no stored keys or passwords.
 set -euo pipefail
-cd "$(dirname "$0")/../infra/envs/staging"
+env_name="${1:-staging}"
+case "$env_name" in
+  staging) prefix="" ;;
+  production) prefix="PROD_" ;;
+  *) echo "usage: $0 [staging|production]" >&2; exit 2 ;;
+esac
+cd "$(dirname "$0")/../infra/envs/$env_name"
 out() { terraform output -raw "$1"; }
 json() { terraform output -json "$1"; }
 
 subnets="$(json private_subnet_ids | python3 -c 'import json,sys; print(",".join(json.load(sys.stdin)))')"
 web="$(out web_address)"
 
-echo "# The deploy environment (protection rules, such as required reviewers, can be added on GitHub)."
-echo "gh api -X PUT repos/{owner}/{repo}/environments/staging >/dev/null"
+echo "# The deploy environment AWS trusts for $env_name."
+echo "gh api -X PUT repos/{owner}/{repo}/environments/$env_name >/dev/null"
 for pair in \
   "AWS_DEPLOY_ROLE_ARN=$(out deploy_role_arn)" \
   "ECS_CLUSTER=$(out api_cluster_name)" \
@@ -30,5 +38,8 @@ for pair in \
   "WEB_ADDRESS=$web" \
   "COGNITO_DOMAIN=$(out cognito_signin_domain)" \
   "COGNITO_CLIENT_ID=$(out cognito_client_id)"; do
-  printf 'gh variable set %s --body %q\n' "${pair%%=*}" "${pair#*=}"
+  printf 'gh variable set %s --body %q\n' "$prefix${pair%%=*}" "${pair#*=}"
 done
+if [ "$env_name" = production ]; then
+  printf 'gh variable set PROD_DB_INSTANCE --body %q\n' "$(out database_instance_id)"
+fi

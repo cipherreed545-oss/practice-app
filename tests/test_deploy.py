@@ -2,6 +2,7 @@
 and answers like AWS would. No AWS account is involved."""
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -203,3 +204,47 @@ def test_the_copy_is_deleted_even_when_a_check_fails(fake, tmp_path):
     r, calls = run_drill(fake, tmp_path, state={"exit": {"drill": 1}})
     assert r.returncode != 0
     assert any(c[:2] == ["rds", "delete-db-instance"] for c in calls)
+
+
+# ---- production releases (Phase 7 production, P3) -----------------------------------------------------
+
+PROD_WORKFLOW = (ROOT / ".github" / "workflows" / "deploy-production.yml").read_text(encoding="utf-8")
+
+
+def test_production_snapshots_the_database_named_after_the_release(fake):
+    r, calls = fake("snapshot", COMMIT="0123456789abcdef0123456789abcdef01234567", DB_INSTANCE="practice-prod",
+                    SNAPSHOT_PREFIX="practice-prod-release")
+    assert r.returncode == 0, r.stderr
+    create = next(c for c in calls if c[:2] == ["rds", "create-db-snapshot"])
+    name = create[create.index("--db-snapshot-identifier") + 1]
+    assert name.startswith("practice-prod-release-0123456789ab-")
+    assert create[create.index("--db-instance-identifier") + 1] == "practice-prod"
+    assert any(c[:3] == ["rds", "wait", "db-snapshot-available"] and name in c for c in calls)
+
+
+def test_production_releases_only_when_started_by_hand():
+    on = PROD_WORKFLOW[PROD_WORKFLOW.index("\non:"):PROD_WORKFLOW.index("\npermissions:")]
+    assert "workflow_dispatch:" in on
+    for trigger in ("push:", "pull_request", "workflow_run", "schedule"):
+        assert trigger not in on, trigger
+
+
+def test_production_checks_the_commit_before_any_aws_access():
+    checks = PROD_WORKFLOW[PROD_WORKFLOW.index("  checks:"):PROD_WORKFLOW.index("  release:")]
+    assert '"release to production"' in checks
+    assert "git merge-base --is-ancestor" in checks
+    assert "--workflow CI" in checks and '--workflow "Deploy to staging"' in checks
+    assert "id-token" not in checks and "aws-actions" not in checks
+    release = PROD_WORKFLOW[PROD_WORKFLOW.index("  release:"):]
+    assert "needs: checks" in release and "environment: production" in release and "id-token: write" in release
+
+
+def test_production_takes_the_snapshot_before_the_migrations_and_uses_its_own_settings():
+    release = PROD_WORKFLOW[PROD_WORKFLOW.index("  release:"):]
+    assert release.index("deploy.py snapshot") < release.index("deploy.py db") < release.index("deploy.py api")
+    assert "vars.PROD_AWS_DEPLOY_ROLE_ARN" in release
+    assert not re.search(r"vars\.(?!PROD_)", release), "production must use only PROD_ settings"
+    assert "secrets." not in PROD_WORKFLOW
+    for line in PROD_WORKFLOW.splitlines():
+        if line.strip().startswith(("- uses:", "uses:")):
+            assert len(line.split("@", 1)[1].split()[0]) == 40, line
