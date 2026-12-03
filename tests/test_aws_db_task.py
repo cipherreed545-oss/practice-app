@@ -68,6 +68,10 @@ def test_setup_migrate_create_practice_and_check(rds_like):
     assert r.returncode == 0, r.stderr
     assert "connected as practice_app" in r.stdout
 
+    r = run("drill")
+    assert r.returncode == 0, r.stderr
+    assert "migrations applied: " in r.stdout and "table visits: about" in r.stdout
+
 
 def test_passwords_never_reach_the_output_or_the_command_line(rds_like):
     r = run("setup")

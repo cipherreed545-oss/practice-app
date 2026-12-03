@@ -2,3 +2,4 @@
 account_id = "000000000000"
 owner      = "your-name"
 enable_nat = false
+alert_emails = ["you@example.com"]

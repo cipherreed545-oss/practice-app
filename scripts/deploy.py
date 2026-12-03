@@ -11,6 +11,7 @@ are picked up by the next release. Everything goes through the AWS command-line 
 in by the workflow; settings come from the environment (GitHub repository variables). Any failure
 stops the release with a plain message. Needs only Python's standard library and `aws`.
 """
+from __future__ import annotations
 import json
 import os
 import subprocess
@@ -53,11 +54,16 @@ def new_task_version(family: str, image: str) -> str:
     return arn
 
 
-def run_db_task(task_arn: str, command: list[str]) -> None:
+def run_db_task(task_arn: str, command: list[str], environment: list[dict] | None = None) -> None:
+    """Run the database task with this command and wait; stop the release if it fails.
+    `environment` replaces settings for this run only (the restore drill points DB_HOST at a copy)."""
     cluster = setting("ECS_CLUSTER")
     network = {"awsvpcConfiguration": {"subnets": setting("PRIVATE_SUBNETS").split(","),
                                        "securityGroups": [setting("DB_TASK_SECURITY_GROUP")], "assignPublicIp": "DISABLED"}}
-    overrides = {"containerOverrides": [{"name": "db-task", "command": command}]}
+    container = {"name": "db-task", "command": command}
+    if environment:
+        container["environment"] = environment
+    overrides = {"containerOverrides": [container]}
     started = aws("ecs", "run-task", "--cluster", cluster, "--launch-type", "FARGATE", "--task-definition", task_arn,
                   "--network-configuration", json.dumps(network), "--overrides", json.dumps(overrides))
     if started.get("failures") or not started.get("tasks"):

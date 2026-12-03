@@ -37,6 +37,8 @@ elif cmd == "logs get-log-events":
     print(json.dumps({"events": [{"message": "a line from the task"}]}))
 elif cmd == "ecs describe-services":
     print(json.dumps({"services": [{"desiredCount": state.get("desired", 1), "loadBalancers": [{"targetGroupArn": "arn:tg"}]}]}))
+elif cmd == "rds describe-db-instances":
+    print(json.dumps({"DBInstances": [{"LatestRestorableTime": "2026-12-03T10:00:00Z", "Endpoint": {"Address": "copy.example.internal"}}]}))
 elif cmd == "elbv2 describe-target-health":
     print(json.dumps({"TargetHealthDescriptions": [{"TargetHealth": {"State": s}} for s in state.get("health", ["healthy"])]}))
 else:
@@ -157,3 +159,44 @@ def test_aws_accepts_the_workflow_only_from_this_repository_staging_environment(
     staging = (ROOT / "infra" / "envs" / "staging" / "main.tf").read_text(encoding="utf-8")
     import re
     assert re.search(r'github_environment\s*=\s*"staging"', staging)
+
+
+# ---- the restore drill (step 7.7) -------------------------------------------------------------------
+
+DRILL = {"DB_INSTANCE": "practice-staging", "DB_SECURITY_GROUP": "sg-db", "DB_SUBNET_GROUP": "practice-staging",
+         "DB_PARAMETER_GROUP": "practice-staging-pg16"}
+
+
+def run_drill(fake_dir, tmp_path, state=None):
+    bin_dir = tmp_path / "bin"
+    log = tmp_path / "calls.jsonl"
+    log.write_text("")
+    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", FAKE_AWS_LOG=str(log),
+               FAKE_AWS_STATE=json.dumps(state or {}), **SETTINGS, **DRILL)
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "restore_drill.py")], capture_output=True, text=True, env=env)
+    return r, [json.loads(line) for line in log.read_text().splitlines()]
+
+
+def test_the_drill_restores_a_new_copy_checks_it_read_only_and_deletes_it(fake, tmp_path):
+    r, calls = run_drill(fake, tmp_path)
+    assert r.returncode == 0, r.stderr
+    restore = next(c for c in calls if c[:2] == ["rds", "restore-db-instance-to-point-in-time"])
+    target = restore[restore.index("--target-db-instance-identifier") + 1]
+    assert target.startswith("practice-staging-drill-") and restore[restore.index("--source-db-instance-identifier") + 1] == "practice-staging"
+    assert "--no-publicly-accessible" in restore
+    runs = [json.loads(c[c.index("--overrides") + 1])["containerOverrides"][0] for c in calls if c[:2] == ["ecs", "run-task"]]
+    assert [x["command"] for x in runs] == [["drill"], ["check"]]
+    assert all(x["environment"] == [{"name": "DB_HOST", "value": "copy.example.internal"}] for x in runs)
+    delete = next(c for c in calls if c[:2] == ["rds", "delete-db-instance"])
+    assert delete[delete.index("--db-instance-identifier") + 1] == target
+    # The live database is only described and restored from; nothing else is done to it.
+    live = [c[:2] for c in calls if c[0] == "rds" and "--db-instance-identifier" in c
+            and c[c.index("--db-instance-identifier") + 1] == "practice-staging"]
+    assert set(map(tuple, live)) == {("rds", "describe-db-instances")}
+    assert "Record this with the security documents" in r.stdout
+
+
+def test_the_copy_is_deleted_even_when_a_check_fails(fake, tmp_path):
+    r, calls = run_drill(fake, tmp_path, state={"exit": {"drill": 1}})
+    assert r.returncode != 0
+    assert any(c[:2] == ["rds", "delete-db-instance"] for c in calls)

@@ -1,7 +1,20 @@
 # Backups and recovery
 
-Status: a plan. Nothing here exists until Phase 7 builds it in Terraform. Phase 7's "Done when"
-includes a passed restore drill.
+Status: **written for staging, not applied** (Phase 7.7, December 2026). Nothing exists until the
+AWS staging account does. Phase 7's "Done when" includes a passed restore drill.
+
+What is written (see `infra/README.md`):
+- the database's own point-in-time recovery (7 days in staging; 35 days proposed for production);
+- AWS Backup (`infra/modules/backups`): daily (35 days) and monthly (one year) backups of the database
+  and the scans bucket, each copied to a vault in Hyderabad with its own key. Vault Lock is a setting:
+  off in staging, "compliance" for production once the lawyer confirms retention;
+- alarms by email (`infra/modules/monitoring`), including any backup or copy job that fails;
+- the restore drill as a script: `scripts/restore_drill.py` (section 3 below), which restores to a new
+  instance, runs the database task's read-only `drill` and `check` against it, prints what to record and
+  deletes the copy.
+
+Not yet written: S3 replication of scans to Hyderabad (AWS Backup copies cover it for now), Secrets
+Manager replicas, ECR replication, the Cognito rebuild procedure, and the region-failure runbook.
 
 ## 1. Recovery targets (founder to confirm)
 

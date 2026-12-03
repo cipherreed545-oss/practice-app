@@ -42,3 +42,11 @@ output "task_role_arns" {
   description = "The roles each API task version uses (the deploy role may hand these to ECS only)."
   value       = [aws_iam_role.startup.arn, aws_iam_role.api.arn]
 }
+
+output "alb_arn_suffix" {
+  value = aws_lb.api.arn_suffix
+}
+
+output "target_group_arn_suffix" {
+  value = aws_lb_target_group.api.arn_suffix
+}
