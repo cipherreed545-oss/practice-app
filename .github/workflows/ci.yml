@@ -126,7 +126,7 @@ jobs:
       - run: make infra-check PYTHON=python
 
   image:
-    name: API container image (build, scan, smoke checks)
+    name: Container images (build, scan, smoke checks)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Built and checked only; nothing is pushed anywhere and no AWS credentials exist here.
@@ -152,3 +152,20 @@ jobs:
         run: trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress practice-api:ci
       - name: Smoke checks
         run: bash scripts/image_smoke.sh practice-api:ci
+      - name: Build the database task image
+        run: docker build -f db/Dockerfile -t practice-db-task:ci .
+      - name: Scan the database task image
+        run: trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress practice-db-task:ci
+      - name: Smoke checks on the database task image
+        run: |
+          set -euo pipefail
+          [ "$(docker run --rm --entrypoint id practice-db-task:ci -u)" != "0" ] || { echo "runs as root"; exit 1; }
+          files="$(docker run --rm --entrypoint sh practice-db-task:ci -c 'find /app -type f')"
+          echo "$files" | grep -q '/app/db/migrations/001_base.sql' || { echo "migrations missing"; exit 1; }
+          if echo "$files" | grep -Eq 'seed/dummy|\.env|\.test\.'; then echo "dummy data or settings in the image"; exit 1; fi
+          out="$(docker run --rm practice-db-task:ci 2>&1 || true)"
+          [[ "$out" == *"usage:"* ]] || { echo "unexpected start: $out"; exit 1; }
+          out="$(docker run --rm -e DB_HOST=x -e DB_NAME=y practice-db-task:ci check 2>&1 || true)"
+          [[ "$out" == *"APP_SECRET is not set"* ]] || { echo "unexpected check: $out"; exit 1; }
+          docker run --rm --entrypoint psql practice-db-task:ci --version
+          echo "OK: database task image"

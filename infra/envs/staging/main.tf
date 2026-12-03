@@ -76,9 +76,10 @@ module "database" {
   isolated_subnet_ids  = module.network.isolated_subnet_ids
   database_kms_key_arn = module.kms.key_arns["database"]
   logs_kms_key_arn     = module.kms.key_arns["logs"]
-  # Dummy data only: the smallest size, one zone, logs kept 30 days. Only the API may connect.
+  # Dummy data only: the smallest size, one zone, logs kept 30 days. Only the API and the one-off
+  # database task may connect.
   log_retention_days         = 30
-  allowed_security_group_ids = [module.api.security_group_id]
+  allowed_security_group_ids = [module.api.security_group_id, module.db_task.security_group_id]
 }
 
 module "scans" {
@@ -136,4 +137,19 @@ module "web" {
   # balancer is HTTP inside AWS (staging only; production refuses it).
   allowed_countries   = ["IN"]
   api_origin_protocol = "http-only"
+}
+
+module "db_task" {
+  source               = "../../modules/db_task"
+  name                 = local.name
+  vpc_id               = module.network.vpc_id
+  logs_kms_key_arn     = module.kms.key_arns["logs"]
+  database_kms_key_arn = module.kms.key_arns["database"]
+  db_address           = module.database.address
+  db_name              = module.database.db_name
+  admin_secret_arn     = module.database.admin_secret_arn
+  migrator_secret_arn  = module.database.role_secret_arns["migrator"]
+  app_secret_arn       = module.database.role_secret_arns["practice_app"]
+  image_tag            = var.db_task_image_tag
+  log_retention_days   = 30
 }

@@ -16,6 +16,7 @@ Staging holds **dummy data only**. Everything is in Mumbai (`ap-south-1`).
 | `modules/signin/` | Amazon Cognito: who can sign in. Email addresses, no self sign-up, an authenticator app required for everyone, 15-minute sign-ins renewed for up to 12 hours, Cognito's own sign-in pages, and the exact permissions the API needs. |
 | `modules/api/` | The API's hosting: its image registry, the containers that run it (ECS Fargate), an internal load balancer, and two narrow roles. Nothing has a public address; the database accepts the API only; scan images are for the API only. |
 | `modules/web/` | The front door: CloudFront (India only, HTTPS, the web app's security headers), the web app's private bucket, the private connection to the API's load balancer, and the web firewall (in us-east-1, as AWS requires for CloudFront). |
+| `modules/db_task/` | The one-off database task: its image registry and task definition. It sets up the database roles, runs the migrations and creates practices. It runs only when started, and can read only the three database passwords. |
 | `envs/staging/` | Staging: puts the modules together, tags everything, refuses any account but staging. |
 
 Later steps add the deploy pipeline and the monitoring (see PLAN.md, Phase 7).
@@ -56,6 +57,28 @@ You need: Terraform (`brew install hashicorp/tap/terraform`; the version is in `
 - **Passwords:** RDS creates and keeps the administrator password in Secrets Manager. The `migrator` and `practice_app` passwords are generated when you apply and written straight into Secrets Manager; Terraform never stores them. Creating those two roles in the database and running the migrations is a one-off task in step 7.6.
 - **Stopping it when staging is idle:** `aws rds stop-db-instance --db-instance-identifier practice-staging` saves the hourly charge (storage is still charged). AWS starts it again by itself after 7 days.
 - **Deletion protection is on.** To tear staging down, first set `deletion_protection = false` in the database module call, apply, then destroy. A final snapshot is kept.
+
+## The database task (step 7.6a)
+
+The database starts empty. A one-off task (`scripts/aws_db_task.py`, image `db/Dockerfile`) prepares it from inside the private network. The deploy pipeline (step 7.6b) runs `setup` and `migrate` on every release; `create-practice` is run by a person, once per practice. To start it by hand (the NAT gateway must be on):
+
+```bash
+aws ecs run-task --cluster practice-staging --launch-type FARGATE \
+  --task-definition practice-staging-db-task \
+  --network-configuration "awsvpcConfiguration={subnets=[<private subnet ids>],securityGroups=[<db_task_security_group_id>],assignPublicIp=DISABLED}" \
+  --overrides '{"containerOverrides":[{"name":"db-task","command":["migrate"]}]}'
+```
+
+| Command | Runs as | Does |
+|---|---|---|
+| `setup` | the RDS administrator | creates `migrator` and `practice_app` with the passwords in Secrets Manager, makes `migrator` own the database, runs `db/bootstrap.sql`, and checks neither role can bypass row-level security |
+| `migrate` | `migrator` | applies the numbered migrations, registers the current form version |
+| `create-practice NAME ADMIN_ID ADMIN_EMAIL ADMIN_NAME` | `migrator` | a new practice; `ADMIN_ID` is the first admin's Cognito account id ("sub"), created by hand in Cognito first |
+| `check` | `practice_app` | signs in over TLS the way the API will |
+
+Each command is safe to run again. The task's output goes to the CloudWatch log group `/practice-staging/db-task`; passwords are never printed.
+
+**First time in staging:** apply with the NAT on, then run `setup`, `migrate`, create the first admin in Cognito (`aws cognito-idp admin-create-user --user-pool-id <id> --username <email>`), run `create-practice` with their "sub", run `check`, then apply with `-var api_count=1`.
 
 ## The front door (step 7.5b)
 

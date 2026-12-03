@@ -199,7 +199,8 @@ def test_each_firewall_opens_to_the_layer_in_front_only():
     assert "referenced_security_group_id = aws_security_group.alb.id" in api_in
     assert len(re.findall(r'resource "aws_vpc_security_group_ingress_rule"', API)) == 2
     database = _block(STAGING, 'module "database"')
-    assert re.search(r"allowed_security_group_ids\s*=\s*\[module\.api\.security_group_id\]", database)
+    # The API and the one-off database task (step 7.6a), nothing else.
+    assert re.search(r"allowed_security_group_ids\s*=\s*\[module\.api\.security_group_id, module\.db_task\.security_group_id\]", database)
 
 
 def test_the_startup_role_reads_only_the_app_database_password():
@@ -207,7 +208,8 @@ def test_the_startup_role_reads_only_the_app_database_password():
     assert re.findall(r'"(secretsmanager:[A-Za-z]+)"', doc) == ["secretsmanager:GetSecretValue"]
     assert re.search(r'resources\s*=\s*\[var\.app_db_secret_arn\]', doc)
     assert 'role_secret_arns["practice_app"]' in STAGING
-    assert 'role_secret_arns["migrator"]' not in STAGING and "admin_secret_arn" not in _block(STAGING, 'module "api"')
+    api = _block(STAGING, 'module "api"')
+    assert 'role_secret_arns["migrator"]' not in api and "admin_secret_arn" not in api
 
 
 def test_the_api_role_touches_only_scan_images_the_storage_key_and_cognito():
@@ -288,3 +290,34 @@ def test_cognito_sends_people_back_to_the_site():
     signin = _block(STAGING, 'module "signin"')
     assert '"https://${module.web.domain_name}/signed-in"' in signin
     assert re.search(r'cognito_domain\s*=\s*"practice-staging\.auth\.ap-south-1\.amazoncognito\.com"', STAGING)
+
+
+# ---- the one-off database task (step 7.6a) ------------------------------------------------------
+
+DBTASK = (INFRA / "modules" / "db_task" / "main.tf").read_text(encoding="utf-8")
+
+
+def test_the_database_task_reads_only_the_three_database_secrets_and_calls_nothing_else():
+    doc = _block(DBTASK, 'data "aws_iam_policy_document" "startup"')
+    assert "resources = [var.admin_secret_arn, var.migrator_secret_arn, var.app_secret_arn]" in doc
+    actions = {a for lst in re.findall(r"actions\s*=\s*\[([^\]]*)\]", doc) for a in re.findall(r'"([^"]+)"', lst)}
+    assert actions == {"ecr:GetAuthorizationToken", "ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer",
+                       "ecr:BatchGetImage", "logs:CreateLogStream", "logs:PutLogEvents", "secretsmanager:GetSecretValue", "kms:Decrypt"}
+    task = _block(DBTASK, 'resource "aws_ecs_task_definition" "db_task"')
+    assert "task_role_arn" not in task   # the running task makes no AWS calls
+    assert re.search(r"readonlyRootFilesystem\s*=\s*true", task)
+
+
+def test_the_database_task_accepts_no_connections_and_may_reach_the_database():
+    assert 'resource "aws_vpc_security_group_ingress_rule"' not in DBTASK
+    database = _block(STAGING, 'module "database"')
+    assert "module.db_task.security_group_id" in database
+
+
+def test_the_database_task_image_holds_no_dummy_data_or_settings():
+    dockerfile = (ROOT / "db" / "Dockerfile").read_text(encoding="utf-8")
+    assert "seed" not in dockerfile.replace("seed_schema_version.sql", "")
+    assert "USER nobody" in dockerfile
+    assert "DB_SSLMODE=verify-full" in dockerfile
+    ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert ignore[1] == "*" and not any("seed/" in line or line.startswith("!db/seed") for line in ignore)
