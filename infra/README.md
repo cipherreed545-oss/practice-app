@@ -18,9 +18,11 @@ Staging holds **dummy data only**. Everything is in Mumbai (`ap-south-1`).
 | `modules/web/` | The front door: CloudFront (India only, HTTPS, the web app's security headers), the web app's private bucket, the private connection to the API's load balancer, and the web firewall (in us-east-1, as AWS requires for CloudFront). |
 | `modules/db_task/` | The one-off database task: its image registry and task definition. It sets up the database roles, runs the migrations and creates practices. It runs only when started, and can read only the three database passwords. |
 | `modules/deploy/` | The deploy pipeline's access: GitHub signs in without stored keys, only from this repository's "staging" environment, and may only push images, start new versions, run the database task, upload the web app and clear CloudFront's cache. |
+| `modules/backups/` | AWS Backup: the database and the scans bucket, daily (35 days) and monthly (a year), each copied to Hyderabad (ap-south-2) with its own key. Vault Lock is off in staging. |
+| `modules/monitoring/` | Email alarms for the API, the database and failed backups, and a monthly budget. |
 | `envs/staging/` | Staging: puts the modules together, tags everything, refuses any account but staging. |
 
-The last step adds the monitoring, backups and restore drill (see PLAN.md, Phase 7).
+Phase 7 is now written for staging; production repeats it behind a manual approval (see PLAN.md).
 
 ## Rules
 
@@ -58,6 +60,12 @@ You need: Terraform (`brew install hashicorp/tap/terraform`; the version is in `
 - **Passwords:** RDS creates and keeps the administrator password in Secrets Manager. The `migrator` and `practice_app` passwords are generated when you apply and written straight into Secrets Manager; Terraform never stores them. Creating those two roles in the database and running the migrations is a one-off task in step 7.6.
 - **Stopping it when staging is idle:** `aws rds stop-db-instance --db-instance-identifier practice-staging` saves the hourly charge (storage is still charged). AWS starts it again by itself after 7 days.
 - **Deletion protection is on.** To tear staging down, first set `deletion_protection = false` in the database module call, apply, then destroy. A final snapshot is kept.
+
+## Alarms, backups and the restore drill (step 7.7)
+
+- **Alarms** are emailed to `alert_emails` in `staging.tfvars`; each address must confirm AWS's first email. They cover API server errors, slow replies and unhealthy containers; database CPU, storage, memory and connections; any failed backup or copy job; and a monthly budget ($100 for staging, at 80% of actual and 100% of forecast spend). For the budget to see the project, activate the `project` tag as a cost allocation tag in Billing (once).
+- **Backups:** AWS Backup takes the database and the scans bucket every day (kept 35 days) and on the 1st of each month (kept a year), and copies each to Hyderabad. The region guardrail (AWS_SETUP.md step 6) must allow ap-south-2 (it is the planned disaster recovery region).
+- **The restore drill** (do it once staging runs, then every quarter in production): with the NAT on and the settings from `scripts/github_deploy_settings.sh` in your shell, plus `DB_INSTANCE=practice-staging DB_SECURITY_GROUP=<the database's security group> DB_SUBNET_GROUP=practice-staging DB_PARAMETER_GROUP=practice-staging-pg16 DB_TASK_IMAGE=<the latest db-task image>`, run `python3 scripts/restore_drill.py`. It restores a copy as of 15 minutes ago, checks it read-only, prints what to record, and deletes the copy. Keep the record with the security documents.
 
 ## Releasing to staging (step 7.6b)
 

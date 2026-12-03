@@ -321,3 +321,31 @@ def test_the_database_task_image_holds_no_dummy_data_or_settings():
     assert "DB_SSLMODE=verify-full" in dockerfile
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert ignore[1] == "*" and not any("seed/" in line or line.startswith("!db/seed") for line in ignore)
+
+
+# ---- backups and alarms (step 7.7, security review F4) ------------------------------------------
+
+BACKUPS = (INFRA / "modules" / "backups" / "main.tf").read_text(encoding="utf-8")
+MONITORING = (INFRA / "modules" / "monitoring" / "main.tf").read_text(encoding="utf-8")
+
+
+def test_the_database_and_scans_are_backed_up_daily_and_monthly_with_copies_in_hyderabad():
+    plan = _block(BACKUPS, 'resource "aws_backup_plan" "this"')
+    assert plan.count("copy_action {") == 2 and plan.count("destination_vault_arn = aws_backup_vault.hyderabad.arn") == 2
+    assert re.search(r'rule_name\s*=\s*"daily".*?delete_after = 35', plan, re.S)
+    selection = _block(BACKUPS, 'resource "aws_backup_selection" "this"')
+    assert "resources    = [var.database_arn, var.scans_bucket_arn]" in selection
+    vault = _block(BACKUPS, 'resource "aws_backup_vault" "hyderabad"')
+    assert "provider      = aws.hyderabad" in vault and "kms_key_arn   = aws_kms_key.hyderabad.arn" in vault
+    staging_backups = _block(STAGING, 'module "backups"')
+    assert re.search(r'lock_mode\s*=\s*"none"', staging_backups)
+
+
+def test_alarms_cover_the_api_the_database_backups_and_cost():
+    for name in ("api-server-errors", "api-slow", "api-unhealthy", "database-cpu", "database-storage",
+                 "database-memory", "database-connections"):
+        assert f'"{name}" = {{' in MONITORING, name
+    assert '"FAILED", "ABORTED", "EXPIRED"' in MONITORING
+    assert 'resource "aws_budgets_budget" "monthly"' in MONITORING
+    topic = _block(MONITORING, 'resource "aws_sns_topic" "alerts"')
+    assert "kms_master_key_id = aws_kms_key.alerts.arn" in topic

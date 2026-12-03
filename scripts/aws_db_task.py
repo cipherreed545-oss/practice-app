@@ -13,6 +13,9 @@ Runs inside the private network as an ECS task (infra/modules/db_task), from the
                     as migrator: a new practice whose first admin is the Cognito account ADMIN_ID
                     ("sub"), created by hand once (infra/README.md). Prints the practice id.
   check             as practice_app: connect over TLS and read one row, to prove the API can.
+  drill             read-only, as migrator, for the restore drill (scripts/restore_drill.sh) on a
+                    restored copy: the migrations applied, and each table's approximate size.
+                    Changes nothing.
 
 Settings (environment): DB_HOST, DB_PORT (5432), DB_NAME, DB_SSLMODE (verify-full),
 DB_SSLROOTCERT (the RDS certificates); ADMIN_SECRET, MIGRATOR_SECRET, APP_SECRET: the Secrets
@@ -20,6 +23,7 @@ Manager entries as JSON with "username" and "password" (ECS puts them in the env
 Passwords reach psql through its environment or standard input, never its command line, and are
 never printed. Needs only the psql client and Python's standard library.
 """
+from __future__ import annotations
 import json
 import os
 import subprocess
@@ -136,10 +140,25 @@ def check() -> None:
     print(f"check: connected as {out.split()[0]}; TLS {'on' if out.endswith('true') else 'off'}")
 
 
+def drill() -> None:
+    env = connection(secret("MIGRATOR_SECRET"))
+    # A read-only transaction: the restored copy is looked at, never changed.
+    out = psql(env, "\n".join([
+        "begin read only;",
+        "select 'migrations applied: ' || count(*) || ', latest ' || max(version) from schema_migrations;",
+        # Sizes from the catalog (row-level security does not apply to it, and no rows are read).
+        "select 'table ' || relname || ': about ' || greatest(reltuples, 0)::bigint || ' rows' from pg_class",
+        "  where relkind = 'r' and relnamespace = 'public'::regnamespace order by relname;",
+        "commit;",
+    ]))
+    print("drill:\n" + out)
+
+
 def main(argv: list[str]) -> None:
-    commands = {"setup": (setup, 0), "migrate": (migrate, 0), "create-practice": (create_practice, 4), "check": (check, 0)}
+    commands = {"setup": (setup, 0), "migrate": (migrate, 0), "create-practice": (create_practice, 4), "check": (check, 0),
+                "drill": (drill, 0)}
     if not argv or argv[0] not in commands or len(argv) - 1 != commands[argv[0]][1]:
-        fail("usage: aws_db_task.py setup | migrate | create-practice NAME ADMIN_ID ADMIN_EMAIL ADMIN_NAME | check")
+        fail("usage: aws_db_task.py setup | migrate | create-practice NAME ADMIN_ID ADMIN_EMAIL ADMIN_NAME | check | drill")
     func, _ = commands[argv[0]]
     func(*argv[1:])
 

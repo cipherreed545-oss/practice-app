@@ -47,6 +47,22 @@ provider "aws" {
   }
 }
 
+# Hyderabad (ap-south-2): the disaster recovery region, for backup copies only.
+provider "aws" {
+  alias               = "hyderabad"
+  region              = "ap-south-2"
+  allowed_account_ids = [var.account_id]
+  default_tags {
+    tags = {
+      project    = "practice-app"
+      env        = "staging"
+      owner      = var.owner
+      data       = "dummy-only"
+      managed_by = "terraform"
+    }
+  }
+}
+
 locals {
   name = "practice-staging"
   # Known in advance (prefix and region), so the web app's security headers and Cognito's return
@@ -166,4 +182,29 @@ module "deploy" {
   passable_role_arns  = concat(module.api.task_role_arns, [module.db_task.startup_role_arn])
   web_bucket_arn      = module.web.web_bucket_arn
   distribution_arn    = module.web.distribution_arn
+}
+
+module "backups" {
+  source = "../../modules/backups"
+  providers = {
+    aws           = aws
+    aws.hyderabad = aws.hyderabad
+  }
+  name                = local.name
+  storage_kms_key_arn = module.kms.key_arns["storage"]
+  database_arn        = module.database.arn
+  scans_bucket_arn    = module.scans.arn
+  # Dummy data: no Vault Lock (a compliance lock can never be removed). Production: compliance,
+  # once the lawyer has confirmed how long records must be kept.
+  lock_mode = "none"
+}
+
+module "monitoring" {
+  source                  = "../../modules/monitoring"
+  name                    = local.name
+  alert_emails            = var.alert_emails
+  alb_arn_suffix          = module.api.alb_arn_suffix
+  target_group_arn_suffix = module.api.target_group_arn_suffix
+  db_instance_id          = module.database.instance_id
+  monthly_budget_usd      = 100
 }

@@ -35,3 +35,9 @@ variable "db_task_image_tag" {
   type        = string
   default     = "not-built-yet"
 }
+
+variable "alert_emails" {
+  description = "Who gets staging alerts (each address must confirm AWS's first email)."
+  type        = list(string)
+  default     = []
+}

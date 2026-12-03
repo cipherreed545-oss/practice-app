@@ -24,3 +24,11 @@ output "role_secret_arns" {
   description = "Secrets Manager entries with the migrator and practice_app passwords."
   value       = { for k, v in aws_secretsmanager_secret.role : k => v.arn }
 }
+
+output "instance_id" {
+  value = aws_db_instance.this.identifier
+}
+
+output "arn" {
+  value = aws_db_instance.this.arn
+}
