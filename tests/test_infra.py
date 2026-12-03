@@ -30,7 +30,7 @@ def test_the_state_bucket_name_is_not_written_into_the_code():
 
 
 def test_every_root_pins_terraform_and_the_aws_plugin():
-    for root in [INFRA / "bootstrap", INFRA / "envs" / "staging"]:
+    for root in [INFRA / "bootstrap", INFRA / "envs" / "staging", INFRA / "envs" / "production"]:
         main = (root / "main.tf").read_text(encoding="utf-8")
         assert 'required_version = "~> 1.17.0"' in main, root
         assert "allowed_account_ids" in main, f"{root}: Terraform must refuse any other account"
@@ -399,3 +399,50 @@ def test_the_certificates_are_where_aws_needs_them():
     for name in ("site", "auth"):
         assert "provider          = aws.us_east_1" in _block(domain, f'resource "aws_acm_certificate" "{name}"'), name
     assert "provider" not in _block(domain, 'resource "aws_acm_certificate" "origin"')
+
+
+# ---- production (Phase 7 production, P2) -------------------------------------------------------------
+
+PROD = (INFRA / "envs" / "production" / "main.tf").read_text(encoding="utf-8")
+PROD_VARS = (INFRA / "envs" / "production" / "variables.tf").read_text(encoding="utf-8")
+
+
+def test_production_has_its_own_state_and_account_and_real_data_tags():
+    assert 'key          = "production/terraform.tfstate"' in PROD
+    assert PROD.count("allowed_account_ids = [var.account_id]") == 3
+    assert 'data       = "patient-data"' in PROD
+
+
+def test_production_is_resilient_small():
+    db = _block(PROD, 'module "database"')
+    for setting in ('instance_class                 = "db.t4g.small"', "multi_az                       = true",
+                    "backup_retention_days          = 35", "replicate_backups_to_hyderabad = true"):
+        assert setting in db, setting
+    net = _block(PROD, 'module "network"')
+    assert "one_nat_per_az      = true" in net and '"secretsmanager", "ecr.api", "ecr.dkr", "logs", "sts"' in net
+    api = _block(PROD, 'module "api"')
+    assert "{ min = 2, max = 4, cpu_target = 60 }" in api
+    assert re.search(r'variable "api_count".*?contains\(\[0, 2\], var\.api_count\)', PROD_VARS, re.S)
+
+
+def test_production_uses_the_company_domain_and_https_everywhere():
+    web = _block(PROD, 'module "web"')
+    assert 'api_origin_protocol  = "https-only"' in web and "site_certificate_arn = module.domain.site_certificate_arn" in web
+    assert 'allowed_countries    = ["IN"]' in web
+    assert "origin_certificate_arn = module.domain.origin_certificate_arn" in _block(PROD, 'module "api"')
+
+
+def test_production_sign_in_has_threat_protection_company_email_and_no_localhost():
+    signin = _block(PROD, 'module "signin"')
+    assert "threat_protection             = true" in signin
+    assert "email_domain                  = var.domain" in signin
+    assert 'callback_urls = ["https://${var.domain}/signed-in"]' in signin
+    assert 'logout_urls   = ["https://${var.domain}/"]' in signin
+
+
+def test_production_backups_are_always_locked_and_releases_snapshot_first():
+    assert "lock_mode = var.backup_lock_mode" in _block(PROD, 'module "backups"')
+    assert re.search(r'variable "backup_lock_mode".*?default\s*=\s*"governance".*?\["governance", "compliance"\]', PROD_VARS, re.S)
+    deploy = _block(PROD, 'module "deploy"')
+    assert 'github_environment       = "production"' in deploy and "snapshot_db_instance_arn = module.database.arn" in deploy
+    assert re.search(r'variable "alert_emails".*?length\(var\.alert_emails\) > 0', PROD_VARS, re.S)
