@@ -16,3 +16,7 @@ output "web_bucket" {
   description = "Where the deploy pipeline uploads the built web app (step 7.6)."
   value       = aws_s3_bucket.web.bucket
 }
+
+output "web_bucket_arn" {
+  value = aws_s3_bucket.web.arn
+}

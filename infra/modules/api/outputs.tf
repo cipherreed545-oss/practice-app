@@ -29,3 +29,16 @@ output "cluster_name" {
 output "service_name" {
   value = aws_ecs_service.api.name
 }
+
+output "ecr_repository_arn" {
+  value = aws_ecr_repository.api.arn
+}
+
+output "task_family" {
+  value = aws_ecs_task_definition.api.family
+}
+
+output "task_role_arns" {
+  description = "The roles each API task version uses (the deploy role may hand these to ECS only)."
+  value       = [aws_iam_role.startup.arn, aws_iam_role.api.arn]
+}

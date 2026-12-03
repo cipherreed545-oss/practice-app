@@ -95,3 +95,16 @@ output "db_task_security_group_id" {
 output "db_task_ecr_repository_url" {
   value = module.db_task.ecr_repository_url
 }
+
+output "deploy_role_arn" {
+  description = "GitHub repository variable AWS_DEPLOY_ROLE_ARN (scripts/github_deploy_settings.sh prints them all)."
+  value       = module.deploy.role_arn
+}
+
+output "api_task_family" {
+  value = module.api.task_family
+}
+
+output "db_task_log_group" {
+  value = module.db_task.log_group_name
+}

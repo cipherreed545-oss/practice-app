@@ -1,0 +1,101 @@
+# Release to staging (Phase 7.6b): after the checks pass on main, or by hand (Actions > Deploy to
+# staging > Run workflow). Does nothing until the AWS staging account exists and the repository
+# variable AWS_DEPLOY_ROLE_ARN is set (scripts/github_deploy_settings.sh prints all the settings).
+#
+# Signs in to AWS without stored keys: GitHub hands this job a short-lived token, and AWS accepts it
+# only from this repository's "staging" deploy environment (infra/modules/deploy). Steps:
+#   1. build the API and database task images, tagged with the commit, and push them;
+#   2. run the database task: setup, migrate, check;
+#   3. point the API at the new image; wait until it is stable and healthy;
+#   4. build the web app with the Cognito settings, upload it, clear CloudFront's copy of index.html.
+# Staging holds dummy data only.
+name: Deploy to staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Release to staging
+    if: >-
+      vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write # the short-lived token AWS accepts instead of stored keys
+    env:
+      AWS_REGION: ap-south-1
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      API_SERVICE: ${{ vars.API_SERVICE }}
+      API_TASK_FAMILY: ${{ vars.API_TASK_FAMILY }}
+      DB_TASK_FAMILY: ${{ vars.DB_TASK_FAMILY }}
+      DB_TASK_SECURITY_GROUP: ${{ vars.DB_TASK_SECURITY_GROUP }}
+      DB_TASK_LOG_GROUP: ${{ vars.DB_TASK_LOG_GROUP }}
+      PRIVATE_SUBNETS: ${{ vars.PRIVATE_SUBNETS }}
+      WEB_BUCKET: ${{ vars.WEB_BUCKET }}
+      CF_DISTRIBUTION_ID: ${{ vars.CF_DISTRIBUTION_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Sign in to AWS (no stored keys)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: github-deploy-staging
+          aws-region: ap-south-1
+      - name: Sign in to the image registry
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - name: Build and push the images
+        env:
+          API_REPOSITORY: ${{ vars.API_ECR_REPOSITORY }}
+          DB_TASK_REPOSITORY: ${{ vars.DB_TASK_ECR_REPOSITORY }}
+        run: |
+          docker build -f api/Dockerfile -t "$API_REPOSITORY:$COMMIT" .
+          docker build -f db/Dockerfile -t "$DB_TASK_REPOSITORY:$COMMIT" .
+          docker push "$API_REPOSITORY:$COMMIT"
+          docker push "$DB_TASK_REPOSITORY:$COMMIT"
+          echo "API_IMAGE=$API_REPOSITORY:$COMMIT" >> "$GITHUB_ENV"
+          echo "DB_TASK_IMAGE=$DB_TASK_REPOSITORY:$COMMIT" >> "$GITHUB_ENV"
+
+      - name: Database (setup, migrate, check)
+        run: python -I scripts/deploy.py db
+
+      - name: API
+        run: python -I scripts/deploy.py api
+
+      - name: Build the web app
+        env:
+          VITE_COGNITO_DOMAIN: ${{ vars.COGNITO_DOMAIN }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
+          VITE_SIGNIN_REDIRECT: ${{ vars.WEB_ADDRESS }}/signed-in
+        run: |
+          npm ci
+          npm run build -w frontend
+
+      - name: Web app
+        run: python -I scripts/deploy.py web frontend/dist

@@ -15,3 +15,11 @@ output "ecr_repository_url" {
 output "startup_role_arn" {
   value = aws_iam_role.startup.arn
 }
+
+output "ecr_repository_arn" {
+  value = aws_ecr_repository.db_task.arn
+}
+
+output "log_group_name" {
+  value = aws_cloudwatch_log_group.db_task.name
+}

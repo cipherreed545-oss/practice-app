@@ -17,9 +17,10 @@ Staging holds **dummy data only**. Everything is in Mumbai (`ap-south-1`).
 | `modules/api/` | The API's hosting: its image registry, the containers that run it (ECS Fargate), an internal load balancer, and two narrow roles. Nothing has a public address; the database accepts the API only; scan images are for the API only. |
 | `modules/web/` | The front door: CloudFront (India only, HTTPS, the web app's security headers), the web app's private bucket, the private connection to the API's load balancer, and the web firewall (in us-east-1, as AWS requires for CloudFront). |
 | `modules/db_task/` | The one-off database task: its image registry and task definition. It sets up the database roles, runs the migrations and creates practices. It runs only when started, and can read only the three database passwords. |
+| `modules/deploy/` | The deploy pipeline's access: GitHub signs in without stored keys, only from this repository's "staging" environment, and may only push images, start new versions, run the database task, upload the web app and clear CloudFront's cache. |
 | `envs/staging/` | Staging: puts the modules together, tags everything, refuses any account but staging. |
 
-Later steps add the deploy pipeline and the monitoring (see PLAN.md, Phase 7).
+The last step adds the monitoring, backups and restore drill (see PLAN.md, Phase 7).
 
 ## Rules
 
@@ -57,6 +58,15 @@ You need: Terraform (`brew install hashicorp/tap/terraform`; the version is in `
 - **Passwords:** RDS creates and keeps the administrator password in Secrets Manager. The `migrator` and `practice_app` passwords are generated when you apply and written straight into Secrets Manager; Terraform never stores them. Creating those two roles in the database and running the migrations is a one-off task in step 7.6.
 - **Stopping it when staging is idle:** `aws rds stop-db-instance --db-instance-identifier practice-staging` saves the hourly charge (storage is still charged). AWS starts it again by itself after 7 days.
 - **Deletion protection is on.** To tear staging down, first set `deletion_protection = false` in the database module call, apply, then destroy. A final snapshot is kept.
+
+## Releasing to staging (step 7.6b)
+
+After the checks pass on `main`, `.github/workflows/deploy-staging.yml` releases the commit to staging: it builds and pushes both images, runs the database task (`setup`, `migrate`, `check`), points the API at the new image and waits until the load balancer reports it healthy, then builds the web app with the Cognito settings, uploads it and clears CloudFront's copy of `index.html`. It can also be started by hand (Actions > Deploy to staging > Run workflow).
+
+- **It does nothing until AWS exists.** After the first `terraform apply`, run `scripts/github_deploy_settings.sh`: it prints the `gh` commands that create the "staging" deploy environment and the repository variables (ids and names only; no keys or passwords). Read them, then run them.
+- **No stored keys:** GitHub gives the job a short-lived token, and AWS accepts it only from this repository's "staging" environment. On GitHub you can add protection rules to that environment (for example, a required reviewer before each release).
+- **Releases and Terraform:** each release registers a new version of the API and database tasks with only the image changed. Terraform no longer rolls the API service back; a setting changed in Terraform takes effect with the next release.
+- **The health check is behind the load balancer,** not through the website: GitHub's machines are outside India, and CloudFront serves India only.
 
 ## The database task (step 7.6a)
 
