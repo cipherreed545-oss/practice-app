@@ -10,7 +10,7 @@ output "client_id" {
 
 output "signin_domain" {
   description = "The web app's VITE_COGNITO_DOMAIN: Cognito's sign-in pages."
-  value       = "${aws_cognito_user_pool_domain.this.domain}.auth.${data.aws_region.current.region}.amazoncognito.com"
+  value       = var.custom_domain != null ? var.custom_domain : "${aws_cognito_user_pool_domain.this.domain}.auth.${data.aws_region.current.region}.amazoncognito.com"
 }
 
 output "api_policy_arn" {

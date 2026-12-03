@@ -46,3 +46,9 @@ variable "web_bucket_arn" {
 variable "distribution_arn" {
   type = string
 }
+
+variable "snapshot_db_instance_arn" {
+  description = "Production: the database the release snapshots before migrating. Empty: no snapshot permission (staging)."
+  type        = string
+  default     = null
+}

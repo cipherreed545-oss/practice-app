@@ -78,3 +78,9 @@ variable "role_password_version" {
   type        = number
   default     = 1
 }
+
+variable "replicate_backups_to_hyderabad" {
+  description = "Copy the automated backups to Hyderabad, so the database can be restored there to any moment (production). Staging: AWS Backup's daily copies are enough."
+  type        = bool
+  default     = false
+}

@@ -10,7 +10,11 @@
 
 terraform {
   required_providers {
-    aws    = { source = "hashicorp/aws", version = "~> 6.74" }
+    aws = {
+      source                = "hashicorp/aws"
+      version               = "~> 6.74"
+      configuration_aliases = [aws.hyderabad]
+    }
     random = { source = "hashicorp/random", version = "~> 3.9" }
   }
 }
@@ -177,4 +181,34 @@ resource "aws_secretsmanager_secret_version" "role" {
     dbname   = local.db_name
   })
   secret_string_wo_version = var.role_password_version
+}
+
+# ---- production: the automated backups copied to Hyderabad (point-in-time recovery there too) -----
+
+data "aws_caller_identity" "current" {}
+
+resource "aws_kms_key" "hyderabad" {
+  count                   = var.replicate_backups_to_hyderabad ? 1 : 0
+  provider                = aws.hyderabad
+  description             = "${var.name}: database backup copies in Hyderabad"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AccountAdministers"
+      Effect    = "Allow"
+      Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
+      Action    = "kms:*"
+      Resource  = "*"
+    }]
+  })
+}
+
+resource "aws_db_instance_automated_backups_replication" "hyderabad" {
+  count                  = var.replicate_backups_to_hyderabad ? 1 : 0
+  provider               = aws.hyderabad
+  source_db_instance_arn = aws_db_instance.this.arn
+  retention_period       = var.backup_retention_days
+  kms_key_id             = aws_kms_key.hyderabad[0].arn
 }

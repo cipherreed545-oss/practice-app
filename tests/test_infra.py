@@ -349,3 +349,53 @@ def test_alarms_cover_the_api_the_database_backups_and_cost():
     assert 'resource "aws_budgets_budget" "monthly"' in MONITORING
     topic = _block(MONITORING, 'resource "aws_sns_topic" "alerts"')
     assert "kms_master_key_id = aws_kms_key.alerts.arn" in topic
+
+
+# ---- production options in the shared modules (Phase 7 production, P1) ---------------------------
+# Every option defaults to staging's behaviour; staging sets none of them.
+
+def test_staging_sets_none_of_the_production_options():
+    for option in ("site_domain", "site_certificate_arn", "api_origin_domain", "hsts_preload", "origin_certificate_arn",
+                   "autoscaling", "threat_protection", "custom_domain", "email_domain", "replicate_backups_to_hyderabad",
+                   "snapshot_db_instance_arn"):
+        assert not re.search(rf"^\s*{option}\s*=", STAGING, re.M), option
+
+
+def test_production_options_default_to_staging_behaviour():
+    def default(module, var):
+        text = (INFRA / "modules" / module / "variables.tf").read_text(encoding="utf-8")
+        return re.search(rf'variable "{var}" \{{.*?default\s*=\s*(\S+)', text, re.S).group(1)
+    assert default("web", "site_domain") == "null" and default("web", "hsts_preload") == "false"
+    assert default("api", "origin_certificate_arn") == "null" and default("api", "autoscaling") == "null"
+    assert default("signin", "threat_protection") == "false" and default("signin", "email_domain") == "null"
+    assert default("database", "replicate_backups_to_hyderabad") == "false"
+    assert default("deploy", "snapshot_db_instance_arn") == "null"
+
+
+def test_production_uses_https_to_the_api_with_tls_1_2_or_newer():
+    https = _block(API, 'resource "aws_lb_listener" "https"')
+    assert 'protocol          = "HTTPS"' in https and 'ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"' in https
+    assert "count = local.https ? 0 : 1" in _block(API, 'resource "aws_lb_listener" "http"')
+    cert = _block(WEB, "viewer_certificate")
+    assert '"TLSv1.2_2021"' in cert and '"sni-only"' in cert
+    pre = _block(WEB, "lifecycle")
+    assert "var.site_domain != null && var.site_certificate_arn != null && var.api_origin_domain != null" in pre
+
+
+def test_threat_protection_means_the_plus_tier_with_enforcement():
+    assert 'user_pool_tier = var.threat_protection ? "PLUS" : "ESSENTIALS"' in POOL
+    assert 'advanced_security_mode = "ENFORCED"' in POOL
+
+
+def test_the_release_snapshot_permission_is_for_this_database_and_release_snapshots_only():
+    deploy = (INFRA / "modules" / "deploy" / "main.tf").read_text(encoding="utf-8")
+    snap = deploy[deploy.index("SnapshotTheDatabaseBeforeARelease"):]
+    assert 'resources = [var.snapshot_db_instance_arn, "arn:aws:rds:${local.region}:${local.account}:snapshot:${var.name}-release-*"]' in snap
+    assert "rds:DeleteDBSnapshot" not in deploy and "rds:RestoreDBInstance" not in deploy
+
+
+def test_the_certificates_are_where_aws_needs_them():
+    domain = (INFRA / "modules" / "domain" / "main.tf").read_text(encoding="utf-8")
+    for name in ("site", "auth"):
+        assert "provider          = aws.us_east_1" in _block(domain, f'resource "aws_acm_certificate" "{name}"'), name
+    assert "provider" not in _block(domain, 'resource "aws_acm_certificate" "origin"')
