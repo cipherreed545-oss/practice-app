@@ -1,0 +1,8 @@
+# Copy to production.tfvars (git-ignored) and fill in. Never commit the real file.
+account_id       = "000000000000"
+owner            = "your-name"
+domain           = "records.example.in"
+zone_id          = "Z0000000EXAMPLE"
+alert_emails     = ["you@example.com"]
+api_count        = 0
+backup_lock_mode = "governance"

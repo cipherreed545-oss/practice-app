@@ -21,8 +21,39 @@ Staging holds **dummy data only**. Everything is in Mumbai (`ap-south-1`).
 | `modules/backups/` | AWS Backup: the database and the scans bucket, daily (35 days) and monthly (a year), each copied to Hyderabad (ap-south-2) with its own key. Vault Lock is off in staging. |
 | `modules/monitoring/` | Email alarms for the API, the database and failed backups, and a monthly budget. |
 | `envs/staging/` | Staging: puts the modules together, tags everything, refuses any account but staging. |
+| `envs/production/` | Production: its own account, real patient data, the company domain, resilient small, threat protection, locked backups. Released only by hand. |
+| `modules/domain/` | Production only: the company domain's certificates (site, sign-in, API origin), checked through DNS. |
 
 Phase 7 is now written for staging; production repeats it behind a manual approval (see PLAN.md).
+
+## Production
+
+Production is written but needs, first:
+1. **The company's domain** in a Route 53 hosted zone in the production account (for example `records.<company>.in`). The site is at `<domain>`, sign-in at `auth.<domain>`, and invitations come from `no-reply@<domain>`.
+2. **The production AWS account** (AWS_SETUP.md), with the region guardrail allowing Mumbai, Hyderabad, and us-east-1 for CloudFront's certificates and firewall only.
+3. **The lawyer's advice on retention** before switching backups from Vault Lock "governance" to "compliance" (which can never be undone).
+
+First time:
+1. `infra/bootstrap` with `env = "prod"` and the production account id: the production state bucket.
+2. `cd infra/envs/production`, `cp production.tfvars.example production.tfvars` (git-ignored), fill in, then `terraform init -backend-config="bucket=<state bucket>"`, `terraform plan -var-file=production.tfvars` (read it), `terraform apply -var-file=production.tfvars`.
+   - Certificates are checked through DNS; the apply waits for them (minutes).
+   - If it stops at the Cognito sign-in address because `<domain>` does not resolve yet, run apply again.
+3. **Amazon SES** starts in a "sandbox" that only emails verified addresses: request production access for SES in the console (once; AWS replies within a day or so). Until then, invitations reach only verified addresses.
+4. Set the GitHub settings: `scripts/github_deploy_settings.sh production` (prints `gh` commands).
+5. First release (see "Releasing to production"); create the first admin in Cognito and run `create-practice`; then apply with `-var api_count=2`.
+
+| Part | Production | Staging |
+|---|---|---|
+| Database | `db.t4g.small`, standby in a second data centre (Multi-AZ), 50 GB growing to 200, 35 days of backups, copies to Hyderabad | micro, one zone, 7 days |
+| API | 2 containers (0.5 CPU, 1 GB), 2 to 4 with CPU | 0 or 1 |
+| Network | NAT in each zone; private endpoints for Secrets Manager, ECR, logs, STS | NAT switch, no endpoints |
+| Sign-in | Plus with threat protection, `auth.<domain>`, email from the company | Essentials, Cognito's address and email |
+| HTTPS | everywhere, including CloudFront to the API (TLS 1.2+) | CloudFront's address; HTTP inside AWS to the API |
+| Backups | Vault Lock governance (then compliance) | no lock |
+| Logs | a year | 30 days |
+| Budget alert | $400 a month | $100 |
+
+Estimated production cost: about $330–380 a month (Mumbai; confirm in the AWS Pricing Calculator). The private endpoints are about $65 of it.
 
 ## Rules
 
