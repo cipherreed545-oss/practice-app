@@ -83,14 +83,14 @@ def setup() -> None:
     env = connection(admin)
     # Passwords travel in the script on standard input, set as psql variables and quoted by psql.
     script = "\n".join([
-        f"\\set migrator_pw {quote_literal(migrator['password'])}",
+        f"\\set mig_pw {quote_literal(migrator['password'])}",
         f"\\set app_pw {quote_literal(app['password'])}",
         "do $$ begin",
         "  if not exists (select 1 from pg_roles where rolname = 'migrator') then",
         "    create role migrator login nosuperuser nobypassrls;",
         "  end if;",
         "end $$;",
-        "alter role migrator with login password :'migrator_pw';",
+        "alter role migrator with login password :'mig_pw';",
         # The administrator must be able to act as migrator to hand it the database.
         "grant migrator to current_user with set true;",
         "select format('alter database %I owner to migrator', current_database()) \\gexec",

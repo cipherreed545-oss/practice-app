@@ -37,9 +37,9 @@ def rds_like():
 
 
 def run(*args, secrets=None):
-    s = {"ADMIN_SECRET": {"username": ADMIN, "password": "dummy-admin-pw"},
-         "MIGRATOR_SECRET": {"username": "migrator", "password": "dummy-migrator-pw"},
-         "APP_SECRET": {"username": "practice_app", "password": "dummy-app-pw"}}
+    s = {"ADMIN_SECRET": {"username": ADMIN, "password": "dmy-pw1"},
+         "MIGRATOR_SECRET": {"username": "migrator", "password": "dmy-pw2"},
+         "APP_SECRET": {"username": "practice_app", "password": "dmy-pw3"}}
     s.update(secrets or {})
     env = dict(os.environ, DB_HOST=os.environ.get("PGHOST", ""), DB_PORT=os.environ.get("PGPORT", "5432"),
                DB_NAME=DB, DB_SSLMODE="disable", **{k: json.dumps(v) for k, v in s.items()})
@@ -72,10 +72,10 @@ def test_setup_migrate_create_practice_and_check(rds_like):
 def test_passwords_never_reach_the_output_or_the_command_line(rds_like):
     r = run("setup")
     assert r.returncode == 0, r.stderr
-    for pw in ("dummy-admin-pw", "dummy-migrator-pw", "dummy-app-pw"):
+    for pw in ("dmy-pw1", "dmy-pw2", "dmy-pw3"):
         assert pw not in r.stdout and pw not in r.stderr
     source = (ROOT / "scripts" / "aws_db_task.py").read_text(encoding="utf-8")
-    assert '"-v", "migrator_pw' not in source and "PGPASSWORD=" not in source
+    assert '"-v", "mig_pw' not in source and "PGPASSWORD=" not in source
 
 
 def test_it_refuses_wrong_or_missing_secrets(rds_like):
