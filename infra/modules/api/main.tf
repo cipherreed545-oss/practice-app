@@ -25,6 +25,9 @@ data "aws_ec2_managed_prefix_list" "cloudfront" {
 
 locals {
   port = 3000
+  # Staging: HTTP on 80 inside AWS. Production: HTTPS on 443 with the origin certificate.
+  https         = var.origin_certificate_arn != null
+  listener_port = local.https ? 443 : 80
 }
 
 # ---- container registry ----------------------------------------------------------------------
@@ -179,10 +182,10 @@ resource "aws_security_group" "alb" {
 resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
   #checkov:skip=CKV_AWS_260:Not open to the internet: the source is CloudFront's managed address list only, and the load balancer is internal.
   security_group_id = aws_security_group.alb.id
-  description       = "HTTP from CloudFront's private connection (VPC origin)"
+  description       = local.https ? "HTTPS from CloudFront's private connection (VPC origin)" : "HTTP from CloudFront's private connection (VPC origin)"
   ip_protocol       = "tcp"
-  from_port         = 80
-  to_port           = 80
+  from_port         = local.listener_port
+  to_port           = local.listener_port
   prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
 }
 
@@ -269,12 +272,32 @@ resource "aws_lb_target_group" "api" {
 }
 
 resource "aws_lb_listener" "http" {
+  count = local.https ? 0 : 1
   #checkov:skip=CKV_AWS_2:Internal only, reached from CloudFront over AWS's private network; HTTPS on this hop needs the company's domain and is required before production (step 7.5b refuses production without it).
   #checkov:skip=CKV_AWS_103:As above: no TLS on this internal hop until the domain exists.
   #checkov:skip=CKV2_AWS_20:As above: no redirect to HTTPS on this internal hop until the domain exists.
   load_balancer_arn = aws_lb.api.arn
   port              = 80
   protocol          = "HTTP"
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.api.arn
+  }
+}
+
+moved {
+  from = aws_lb_listener.http
+  to   = aws_lb_listener.http[0]
+}
+
+# Production: HTTPS only, TLS 1.2 or newer, with the certificate for origin.<domain>.
+resource "aws_lb_listener" "https" {
+  count             = local.https ? 1 : 0
+  load_balancer_arn = aws_lb.api.arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn   = var.origin_certificate_arn
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.api.arn
@@ -369,5 +392,32 @@ resource "aws_ecs_service" "api" {
   lifecycle {
     ignore_changes = [task_definition]
   }
-  depends_on = [aws_lb_listener.http]
+  depends_on = [aws_lb_listener.http, aws_lb_listener.https]
+}
+
+# Production: between min and max containers, adding more when average CPU passes the target.
+resource "aws_appautoscaling_target" "api" {
+  count              = var.autoscaling == null ? 0 : 1
+  service_namespace  = "ecs"
+  resource_id        = "service/${aws_ecs_cluster.this.name}/${aws_ecs_service.api.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  min_capacity       = var.autoscaling.min
+  max_capacity       = var.autoscaling.max
+}
+
+resource "aws_appautoscaling_policy" "api_cpu" {
+  count              = var.autoscaling == null ? 0 : 1
+  name               = "${var.name}-api-cpu"
+  policy_type        = "TargetTrackingScaling"
+  service_namespace  = aws_appautoscaling_target.api[0].service_namespace
+  resource_id        = aws_appautoscaling_target.api[0].resource_id
+  scalable_dimension = aws_appautoscaling_target.api[0].scalable_dimension
+  target_tracking_scaling_policy_configuration {
+    target_value       = var.autoscaling.cpu_target
+    scale_in_cooldown  = 300
+    scale_out_cooldown = 60
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+  }
 }

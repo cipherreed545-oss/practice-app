@@ -103,3 +103,21 @@ variable "log_retention_days" {
   type        = number
   default     = 365
 }
+
+# ---- production options (staging leaves these at their defaults) ----------------------------------
+
+variable "origin_certificate_arn" {
+  description = "Certificate for origin.<domain> (production): the load balancer then listens on HTTPS (443) only. Empty: HTTP on 80 (staging)."
+  type        = string
+  default     = null
+}
+
+variable "autoscaling" {
+  description = "Grow and shrink the number of API containers with CPU use (production). Null: a fixed number (desired_count)."
+  type = object({
+    min        = number
+    max        = number
+    cpu_target = number
+  })
+  default = null
+}

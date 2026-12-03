@@ -6,8 +6,11 @@
 // - connections: this site (the API is on the same site) and, in builds that sign in with Cognito,
 //   that one Cognito sign-in address (to fetch, renew and revoke tokens);
 // - nothing may put the app inside a frame, and forms post only here.
-/** A Cognito managed login address, for example practice-staging.auth.ap-south-1.amazoncognito.com. */
-const COGNITO_DOMAIN = /^[a-z0-9-]+\.auth\.[a-z0-9-]+\.amazoncognito\.com$/;
+/**
+ * A Cognito managed login address: Cognito's own (staging, for example
+ * practice-staging.auth.ap-south-1.amazoncognito.com) or the company's auth.<domain> (production).
+ */
+const COGNITO_DOMAIN = /^(?:[a-z0-9-]+\.auth\.[a-z0-9-]+\.amazoncognito\.com|auth\.(?:[a-z0-9-]+\.)+[a-z]{2,})$/;
 
 export function contentSecurityPolicy(cognitoDomain?: string): string {
   if (cognitoDomain && !COGNITO_DOMAIN.test(cognitoDomain)) {

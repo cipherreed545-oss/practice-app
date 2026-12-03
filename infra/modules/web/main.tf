@@ -168,6 +168,7 @@ resource "aws_cloudfront_response_headers_policy" "web" {
     strict_transport_security {
       access_control_max_age_sec = 31536000
       include_subdomains         = true
+      preload                    = var.hsts_preload
       override                   = true
     }
   }
@@ -224,6 +225,7 @@ resource "aws_cloudfront_distribution" "this" {
   #checkov:skip=CKV_AWS_310:A second origin for failover is not needed for staging; decided for production in step 7.7.
   #checkov:skip=CKV2_AWS_47:The web firewall includes AWS's known-bad-inputs rules (Log4j and similar).
   comment             = "${var.name}: web app and API"
+  aliases             = var.site_domain == null ? [] : [var.site_domain]
   enabled             = true
   is_ipv6_enabled     = true
   default_root_object = "index.html"
@@ -239,7 +241,7 @@ resource "aws_cloudfront_distribution" "this" {
 
   origin {
     origin_id   = "api"
-    domain_name = data.aws_lb.api.dns_name
+    domain_name = coalesce(var.api_origin_domain, data.aws_lb.api.dns_name)
     vpc_origin_config {
       vpc_origin_id = aws_cloudfront_vpc_origin.api.id
     }
@@ -278,14 +280,26 @@ resource "aws_cloudfront_distribution" "this" {
     }
   }
 
+  # Staging: CloudFront's own *.cloudfront.net certificate. Production: the company's, TLS 1.2 or newer only.
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = var.site_certificate_arn == null
+    acm_certificate_arn            = var.site_certificate_arn
+    ssl_support_method             = var.site_certificate_arn == null ? null : "sni-only"
+    minimum_protocol_version       = var.site_certificate_arn == null ? null : "TLSv1.2_2021"
   }
 
   lifecycle {
     precondition {
       condition     = var.env != "production" || var.api_origin_protocol == "https-only"
       error_message = "Production needs HTTPS between CloudFront and the API: get the company domain and a certificate, then set api_origin_protocol = \"https-only\"."
+    }
+    precondition {
+      condition     = var.env != "production" || (var.site_domain != null && var.site_certificate_arn != null && var.api_origin_domain != null)
+      error_message = "Production needs the company domain: site_domain, site_certificate_arn and api_origin_domain."
+    }
+    precondition {
+      condition     = (var.site_domain == null) == (var.site_certificate_arn == null)
+      error_message = "site_domain and site_certificate_arn go together."
     }
   }
 }
@@ -411,4 +425,29 @@ resource "aws_wafv2_web_acl" "this" {
     metric_name                = "${var.name}-web"
     sampled_requests_enabled   = true
   }
+}
+
+# ---- production: DNS records for the site and the API origin ---------------------------------------
+
+resource "aws_route53_record" "site" {
+  for_each = var.zone_id != null && var.site_domain != null ? toset(["A", "AAAA"]) : toset([])
+  zone_id  = var.zone_id
+  name     = var.site_domain
+  type     = each.value
+  alias {
+    name                   = aws_cloudfront_distribution.this.domain_name
+    zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+# The origin name points at the internal load balancer; it resolves only to private addresses, so
+# nothing outside AWS can reach the API through it.
+resource "aws_route53_record" "origin" {
+  count   = var.zone_id != null && var.api_origin_domain != null ? 1 : 0
+  zone_id = var.zone_id
+  name    = var.api_origin_domain
+  type    = "CNAME"
+  ttl     = 300
+  records = [data.aws_lb.api.dns_name]
 }

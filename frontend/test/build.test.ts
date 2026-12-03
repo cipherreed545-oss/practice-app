@@ -73,7 +73,10 @@ describe('production build', () => {
     const policy = contentSecurityPolicy(COGNITO.VITE_COGNITO_DOMAIN);
     expect(policy).toContain(`connect-src 'self' https://${COGNITO.VITE_COGNITO_DOMAIN};`);
     expect(policy).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
-    for (const bad of ['evil.example', 'x.auth.ap-south-1.amazoncognito.com.evil.example', '*.amazoncognito.com', "a.auth.b.amazoncognito.com 'unsafe-inline'"]) {
+    // Production uses the company's own sign-in address, auth.<domain>.
+    expect(contentSecurityPolicy('auth.records.example.in')).toContain("connect-src 'self' https://auth.records.example.in;");
+    for (const bad of ['evil.example', 'x.auth.ap-south-1.amazoncognito.com.evil.example', '*.amazoncognito.com', "a.auth.b.amazoncognito.com 'unsafe-inline'",
+      'auth.', 'auth.example', 'notauth.example.in', 'auth.example.in;', 'auth.Example.in']) {
       expect(() => contentSecurityPolicy(bad), bad).toThrow(/Not a Cognito sign-in address/);
     }
   });

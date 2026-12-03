@@ -154,8 +154,11 @@ def test_aws_accepts_the_workflow_only_from_this_repository_staging_environment(
     tf = (ROOT / "infra" / "modules" / "deploy" / "main.tf").read_text(encoding="utf-8")
     assert '"repo:${var.github_repository}:environment:${var.github_environment}"' in tf
     assert 'variable = "token.actions.githubusercontent.com:aud"' in tf
-    # The deploy role never reads passwords, scan images or the database.
-    assert "secretsmanager:" not in tf and "s3:GetObject" not in tf and "rds:" not in tf
+    # The deploy role never reads passwords, scan images or the database; in production it may only
+    # snapshot the database before a release.
+    assert "secretsmanager:" not in tf and "s3:GetObject" not in tf
+    import re as _re
+    assert set(_re.findall(r'"(rds:[A-Za-z]+)"', tf)) == {"rds:CreateDBSnapshot", "rds:AddTagsToResource", "rds:DescribeDBSnapshots"}
     staging = (ROOT / "infra" / "envs" / "staging" / "main.tf").read_text(encoding="utf-8")
     import re
     assert re.search(r'github_environment\s*=\s*"staging"', staging)

@@ -126,6 +126,23 @@ data "aws_iam_policy_document" "deploy" {
     actions   = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"]
     resources = [var.distribution_arn]
   }
+  # Production: a snapshot of the database before each release's migrations.
+  dynamic "statement" {
+    for_each = var.snapshot_db_instance_arn == null ? [] : [1]
+    content {
+      sid       = "SnapshotTheDatabaseBeforeARelease"
+      actions   = ["rds:CreateDBSnapshot", "rds:AddTagsToResource"]
+      resources = [var.snapshot_db_instance_arn, "arn:aws:rds:${local.region}:${local.account}:snapshot:${var.name}-release-*"]
+    }
+  }
+  dynamic "statement" {
+    for_each = var.snapshot_db_instance_arn == null ? [] : [1]
+    content {
+      sid       = "FollowTheSnapshot"
+      actions   = ["rds:DescribeDBSnapshots"]
+      resources = ["arn:aws:rds:${local.region}:${local.account}:snapshot:${var.name}-release-*"]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "deploy" {

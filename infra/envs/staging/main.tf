@@ -86,7 +86,11 @@ module "network" {
 }
 
 module "database" {
-  source               = "../../modules/database"
+  source = "../../modules/database"
+  providers = {
+    aws           = aws
+    aws.hyderabad = aws.hyderabad
+  }
   name                 = local.name
   vpc_id               = module.network.vpc_id
   isolated_subnet_ids  = module.network.isolated_subnet_ids
