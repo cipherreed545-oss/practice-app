@@ -153,3 +153,17 @@ module "db_task" {
   image_tag            = var.db_task_image_tag
   log_retention_days   = 30
 }
+
+module "deploy" {
+  source              = "../../modules/deploy"
+  name                = local.name
+  github_environment  = "staging"
+  ecr_repository_arns = [module.api.ecr_repository_arn, module.db_task.ecr_repository_arn]
+  cluster_name        = module.api.cluster_name
+  api_service_name    = module.api.service_name
+  db_task_family      = module.db_task.task_definition_family
+  db_task_log_group   = module.db_task.log_group_name
+  passable_role_arns  = concat(module.api.task_role_arns, [module.db_task.startup_role_arn])
+  web_bucket_arn      = module.web.web_bucket_arn
+  distribution_arn    = module.web.distribution_arn
+}

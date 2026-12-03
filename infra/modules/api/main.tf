@@ -363,5 +363,11 @@ resource "aws_ecs_service" "api" {
     enable   = true
     rollback = true
   }
+  # The deploy pipeline (step 7.6b) registers each release as a new version of this task, based on
+  # the latest one, and points the service at it; Terraform must not roll that back. A settings
+  # change made here takes effect with the next release.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
   depends_on = [aws_lb_listener.http]
 }
