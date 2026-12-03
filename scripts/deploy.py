@@ -5,6 +5,8 @@
   deploy.py api        new API task version with API_IMAGE; update the service; wait until it is
                        stable and the load balancer reports every container healthy
   deploy.py web DIR    upload the built web app (index.html never cached), clear CloudFront's cache
+  deploy.py snapshot   production: a database snapshot before the release's migrations, named
+                       <SNAPSHOT_PREFIX>-<commit>-<time>, and wait until it is complete
 
 A new task version is the latest one with only the image changed, so settings changed in Terraform
 are picked up by the next release. Everything goes through the AWS command-line tool (`aws`), signed
@@ -117,15 +119,27 @@ def release_web(dist: str) -> None:
     print("web: uploaded; CloudFront's copy of index.html cleared")
 
 
+def release_snapshot() -> None:
+    from datetime import datetime, timezone
+    commit = setting("COMMIT")[:12]
+    name = f"{setting('SNAPSHOT_PREFIX')}-{commit}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
+    aws("rds", "create-db-snapshot", "--db-instance-identifier", setting("DB_INSTANCE"),
+        "--db-snapshot-identifier", name, "--tags", f"Key=release,Value={commit}")
+    aws("rds", "wait", "db-snapshot-available", "--db-snapshot-identifier", name, parse=False)
+    print(f"snapshot: {name} is complete; the release can go ahead")
+
+
 def main(argv: list[str]) -> None:
-    if argv == ["db"]:
+    if argv == ["snapshot"]:
+        release_snapshot()
+    elif argv == ["db"]:
         release_db()
     elif argv == ["api"]:
         release_api()
     elif len(argv) == 2 and argv[0] == "web":
         release_web(argv[1])
     else:
-        fail("usage: deploy.py db | api | web DIST_DIR")
+        fail("usage: deploy.py snapshot | db | api | web DIST_DIR")
 
 
 if __name__ == "__main__":

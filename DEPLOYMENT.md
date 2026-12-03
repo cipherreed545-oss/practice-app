@@ -42,7 +42,7 @@ The Terraform is in [`infra/`](infra/README.md) (staging baseline written; nothi
 ## CI/CD (GitHub Actions)
 Pull request checks: lint, type check, unit tests, isolation tests against a temporary Postgres, check that the generated JSON Schema and form are up to date, code scanning, dependency audit, secret scanning, container image scan, Terraform validate and policy checks.
 On merge to main: build image, push to ECR, run database migrations on staging, deploy to staging, run smoke and end-to-end tests with dummy data.
-Production: manual approval, snapshot the database, run migrations (backward-compatible: add first, remove later), blue/green or rolling deploy with automatic rollback, post-deploy checks.
+Production (written in `.github/workflows/deploy-production.yml`): started by hand only (GitHub Free cannot require an approver in a private repository), the commit must already be running in staging, snapshot the database, run migrations (backward-compatible: add first, remove later), rolling deploy with automatic rollback, health checks.
 Frontend: build, sync to S3, invalidate CloudFront.
 ML pipelines run separately in the `ml` account with a manual approval before any model is promoted.
 
