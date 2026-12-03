@@ -83,3 +83,15 @@ output "web_bucket" {
 output "web_distribution_id" {
   value = module.web.distribution_id
 }
+
+output "db_task_family" {
+  value = module.db_task.task_definition_family
+}
+
+output "db_task_security_group_id" {
+  value = module.db_task.security_group_id
+}
+
+output "db_task_ecr_repository_url" {
+  value = module.db_task.ecr_repository_url
+}

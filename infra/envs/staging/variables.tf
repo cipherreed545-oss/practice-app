@@ -29,3 +29,9 @@ variable "api_image_tag" {
   type        = string
   default     = "not-built-yet"
 }
+
+variable "db_task_image_tag" {
+  description = "Which database task image to run; the deploy pipeline sets it."
+  type        = string
+  default     = "not-built-yet"
+}

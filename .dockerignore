@@ -1,4 +1,4 @@
-# Everything is excluded unless listed below: the image gets only what the API needs.
+# Everything is excluded unless listed below: each image gets only what it needs (api/Dockerfile, db/Dockerfile).
 *
 !package.json
 !package-lock.json
@@ -8,3 +8,9 @@
 !shared/package.json
 !shared/src/
 !config/consent_notices.json
+# The database task's image (db/Dockerfile)
+!db/bootstrap.sql
+!db/migrations/
+!generated/seed_schema_version.sql
+!scripts/migrate.py
+!scripts/aws_db_task.py
