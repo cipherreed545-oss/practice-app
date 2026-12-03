@@ -70,3 +70,16 @@ output "api_cluster_name" {
 output "api_service_name" {
   value = module.api.service_name
 }
+
+output "web_address" {
+  description = "The staging site."
+  value       = "https://${module.web.domain_name}"
+}
+
+output "web_bucket" {
+  value = module.web.web_bucket
+}
+
+output "web_distribution_id" {
+  value = module.web.distribution_id
+}

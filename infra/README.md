@@ -15,9 +15,10 @@ Staging holds **dummy data only**. Everything is in Mumbai (`ap-south-1`).
 | `modules/scan_bucket/` | The private, encrypted, versioned S3 bucket for scanned pages; HTTPS only and our key only. (Not named `scans/`: `.gitignore` keeps folders of that name out of Git so real scans can never be committed.) |
 | `modules/signin/` | Amazon Cognito: who can sign in. Email addresses, no self sign-up, an authenticator app required for everyone, 15-minute sign-ins renewed for up to 12 hours, Cognito's own sign-in pages, and the exact permissions the API needs. |
 | `modules/api/` | The API's hosting: its image registry, the containers that run it (ECS Fargate), an internal load balancer, and two narrow roles. Nothing has a public address; the database accepts the API only; scan images are for the API only. |
+| `modules/web/` | The front door: CloudFront (India only, HTTPS, the web app's security headers), the web app's private bucket, the private connection to the API's load balancer, and the web firewall (in us-east-1, as AWS requires for CloudFront). |
 | `envs/staging/` | Staging: puts the modules together, tags everything, refuses any account but staging. |
 
-Later steps add the web app's front door (CloudFront and the web firewall) and the deploy pipeline (see PLAN.md, Phase 7).
+Later steps add the deploy pipeline and the monitoring (see PLAN.md, Phase 7).
 
 ## Rules
 
@@ -55,6 +56,14 @@ You need: Terraform (`brew install hashicorp/tap/terraform`; the version is in `
 - **Passwords:** RDS creates and keeps the administrator password in Secrets Manager. The `migrator` and `practice_app` passwords are generated when you apply and written straight into Secrets Manager; Terraform never stores them. Creating those two roles in the database and running the migrations is a one-off task in step 7.6.
 - **Stopping it when staging is idle:** `aws rds stop-db-instance --db-instance-identifier practice-staging` saves the hourly charge (storage is still charged). AWS starts it again by itself after 7 days.
 - **Deletion protection is on.** To tear staging down, first set `deletion_protection = false` in the database module call, apply, then destroy. A final snapshot is kept.
+
+## The front door (step 7.5b)
+
+- **The staging address** is CloudFront's own, printed as `web_address` after apply (`https://<something>.cloudfront.net`). A proper address waits on the company domain.
+- **India only:** visits from other countries get an error page (decision 2026-12-03). To allow more countries, change `allowed_countries` in `envs/staging/main.tf`.
+- **Security headers (F8):** the same as `frontend/security-headers.ts`; a web app test fails if they ever differ.
+- **Web firewall (F10):** AWS's rules for common attacks, known bad inputs and bad-reputation addresses, and a limit of 2,000 API requests per address per 5 minutes. It lives in `us-east-1` because AWS requires that for CloudFront; it holds no patient data, and the region guardrail (AWS_SETUP.md step 6) must allow it.
+- **Until the company domain exists,** the hop from CloudFront to the API is HTTP inside AWS's private network. Production refuses to apply until it is HTTPS.
 
 ## The API (step 7.5a)
 
@@ -96,7 +105,9 @@ terraform apply -var-file=staging.tfvars -var enable_nat=false   # when finished
 | Scans bucket and database logs (dummy data) | about $1–2 |
 | Internal load balancer | about $18 |
 | API container (0.25 CPU, 0.5 GB), only while running | about $10 |
-| **Total with NAT off** | **about $45–60 a month** (the front door in 7.5b adds about $10–15 more) |
+| Web firewall (1 web ACL, a few rule groups, light traffic) | about $10 |
+| CloudFront and the web app bucket (dummy traffic) | about $1–3 |
+| **Total with NAT off** | **about $60–75 a month** |
 
 Interface endpoints (private access to Secrets Manager, ECR and logs) are off in staging; each would add about $8 per zone per month. Production turns them on.
 
