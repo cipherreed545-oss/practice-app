@@ -21,7 +21,7 @@ export async function addOldVisit(page: Page, date: string, type: 'First visit' 
   const row = page.getByRole('group', { name: 'Complaints 1' });
   await row.getByRole('textbox', { name: 'Complaint', exact: true }).fill(complaint);
   await row.getByRole('combobox', { name: 'Severity', exact: true }).selectOption({ label: 'Mild · सौम्य' });
-  await page.getByRole('group', { name: 'Medicines 1' }).getByRole('textbox', { name: 'Medicine', exact: true }).fill(medicine);
+  await page.getByRole('group', { name: 'Medicines 1' }).getByLabel('Medicine', { exact: true }).fill(medicine);  // a text box, or a combobox once the practice has a medicine list
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page.getByRole('status')).toContainText('as a draft');
 }
