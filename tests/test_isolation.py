@@ -80,7 +80,8 @@ def test_cannot_insert_patient_into_another_practice():
 
 def test_cannot_insert_visit_into_another_practice():
     must_fail("a_pract", f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data) "
-              f"values ('{ORG_B}','{PAT['B1']}','2024-01-01','first_visit','1.0','{{}}');", "row-level security")
+              f"values ('{ORG_B}','{PAT['B1']}','2024-01-01','first_visit','1.0','{{}}');",
+              "row-level security", "Choose an open branch of this practice")  # practice B's branches are not visible
 
 
 def test_cannot_attach_own_visit_to_another_practices_patient():

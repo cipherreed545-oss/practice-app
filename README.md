@@ -66,6 +66,9 @@ Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.t
 | `GET /api/practices/:orgId/formulary?includeRetired=` | The practice's medicine list |
 | `POST /api/practices/:orgId/formulary` | Add names: `{"names": ["...", "..."]}` (repeats are skipped) |
 | `PATCH /api/practices/:orgId/formulary` | Rename, retire or restore: `{"name", "newName"?, "active"?}` |
+| `GET /api/practices/:orgId/branches` | The practice's branches, main branch first (everyone in the practice) |
+| `POST /api/practices/:orgId/branches` | Add a branch: `{"name"}` (admins only) |
+| `PATCH /api/practices/:orgId/branches/:branchId` | Rename, close or reopen: `{"name"?, "status"?}` (admins only; the main branch stays open) |
 
 - Identity details: name, phone and address on the patient page, and "Find by name" on the patients page, for practitioners and admins only. The patient list marks patients with no identity details yet. Data entry never receives these from any endpoint (tested across the whole API).
 

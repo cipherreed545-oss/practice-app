@@ -106,6 +106,8 @@ export interface Visit {
   reviews: VisitReview[];
   /** Scanned pages that belong to this visit. */
   scanIds: string[];
+  /** The branch of the practice where the visit took place. */
+  branchId: string;
   /**
    * Practitioners and admins only: places whose text contains the patient's recorded name or phone number,
    * such as "complaints.notes" or "source_text". Always null for data entry operators.
@@ -139,6 +141,8 @@ export interface NewVisit {
   sourceText?: string | null;
   sourcePageRef?: string | null;
   scanIds?: string[];
+  /** Where the visit took place. Left out: the practice's main branch. */
+  branchId?: string;
 }
 
 export interface VisitEdit {
@@ -149,6 +153,8 @@ export interface VisitEdit {
   sourceText?: string | null;
   sourcePageRef?: string | null;
   scanIds?: string[];
+  /** Move the visit to another open branch. A verified visit then goes back to draft. */
+  branchId?: string;
   /** Practitioners only: save the changes and verify the result, in one step. */
   verify?: boolean;
 }
@@ -161,6 +167,7 @@ export interface SavedVisit {
 
 export interface TimelineEntry {
   id: string;
+  branchId: string;
   visitDate: string;
   visitType: VisitType;
   entryMode: EntryMode;
@@ -285,6 +292,24 @@ export interface AccessLog {
 
 export { CONSENT_NOTICES, CURRENT_NOTICES, type ConsentNotice } from './consentNotices.ts';
 /** One medicine on a practice's list (formulary). Retired medicines stay for old records. */
+/** A place the practice works from. Every practice has one main branch; others are closed, never deleted. */
+export interface Branch {
+  id: string;
+  name: string;
+  isMain: boolean;
+  status: 'active' | 'closed';
+  createdAt: string;
+}
+
+export interface BranchList {
+  branches: Branch[];
+}
+
+export interface BranchEdit {
+  name?: string;
+  status?: 'active' | 'closed';
+}
+
 export interface Medicine {
   name: string;
   active: boolean;

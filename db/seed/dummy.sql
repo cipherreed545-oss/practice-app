@@ -7,6 +7,11 @@ insert into organizations(id, name) values
   ('a0000000-0000-0000-0000-00000000000a', 'Practice A (dummy)'),
   ('b0000000-0000-0000-0000-00000000000b', 'Practice B (dummy)');
 
+-- Each practice's main branch (made by a trigger, which replica mode skips).
+insert into branches(id, org_id, name, is_main) values
+  ('a6000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'Main branch', true),
+  ('b6000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'Main branch', true);
+
 insert into users(id, email) values
   ('a1000000-0000-0000-0000-000000000001', 'a.admin@example.test'),
   ('a1000000-0000-0000-0000-000000000002', 'a.practitioner@example.test'),

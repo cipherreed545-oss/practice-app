@@ -15,6 +15,7 @@ import type { Storage } from './storage.ts';
 import type { IdentityProvider } from './idp.ts';
 import { peopleRoutes } from './routes/people.ts';
 import { createRateLimiter, securityHeaders, type RateLimit } from './hardening.ts';
+import { branchRoutes } from './routes/branches.ts';
 import { formularyRoutes } from './routes/formulary.ts';
 import { identityRoutes } from './routes/identity.ts';
 import { accessLogRoutes } from './routes/accessLog.ts';
@@ -150,6 +151,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(reviewRoutes);
   app.register(scanRoutes, { storage: deps.storage });
   app.register(peopleRoutes, { idp: deps.idp });
+  app.register(branchRoutes);
   app.register(formularyRoutes);
   app.register(identityRoutes);
   app.register(accessLogRoutes);

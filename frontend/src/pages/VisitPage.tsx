@@ -11,6 +11,7 @@ import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.ts
 import { VisitForm } from '../VisitForm.tsx';
 import { ScanViewer, pageReference, useScans } from '../scans.tsx';
 import { useMedicines } from './MedicinesPage.tsx';
+import { useBranches } from './BranchesPage.tsx';
 
 /** Passed to the page we return to after saving, so it can say what happened. */
 export interface NoticeState {
@@ -102,6 +103,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
     sourceText: existing?.sourceText ?? '',
     sourcePageRef: existing?.sourcePageRef ?? '',
     scanIds: existing?.scanIds ?? [],
+    branchId: existing?.branchId ?? '',
   };
   const [visitDate, setVisitDate] = useState(initial.visitDate);
   const [visitType, setVisitType] = useState<VisitType>(initial.visitType);
@@ -109,6 +111,9 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const [sourceText, setSourceText] = useState(initial.sourceText);
   const [sourcePageRef, setSourcePageRef] = useState(initial.sourcePageRef);
   const [scanIds, setScanIds] = useState<string[]>(initial.scanIds);
+  // Empty means the practice's main branch.
+  const [branchId, setBranchId] = useState(initial.branchId);
+  const branches = useBranches(orgId);
   // The page reference fills itself from the linked pages, until someone types their own.
   const [autoRef, setAutoRef] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -120,14 +125,17 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const [confirmVerify, setConfirmVerify] = useState<null | 'verify' | 'save'>(null);
 
   const historical = mode === 'historical';
+  // Open branches, plus the visit's own branch if it has since closed. Shown only when there is a choice.
+  const branchChoices = (branches.data ?? []).filter((b) => b.status === 'active' || b.id === existing?.branchId);
+  const mainBranch = branches.data?.find((b) => b.isMain)?.id ?? '';
   const isPractitioner = can(practice.roles, 'verify');
   const verified = existing?.status === 'verified';
   const readOnly = verified && !can(practice.roles, 'editVerified');
   const fromReview = params.get('from') === 'review';
   const backUrl = fromReview ? `/practices/${orgId}/review` : `/practices/${orgId}/patients/${patient.id}`;
   const snapshot = (d: typeof initial) =>
-    JSON.stringify([d.visitDate, d.visitType, dataToSave(config, d.data, d.visitType), d.sourceText.trim(), d.sourcePageRef.trim(), [...d.scanIds].sort()]);
-  const dirty = snapshot({ visitDate, visitType, data, sourceText, sourcePageRef, scanIds }) !== snapshot(initial);
+    JSON.stringify([d.visitDate, d.visitType, dataToSave(config, d.data, d.visitType), d.sourceText.trim(), d.sourcePageRef.trim(), [...d.scanIds].sort(), d.branchId]);
+  const dirty = snapshot({ visitDate, visitType, data, sourceText, sourcePageRef, scanIds, branchId }) !== snapshot(initial);
   const canSeeIdentity = can(practice.roles, 'identity');
   // Practitioners and admins only; the API always sends null to data entry.
   const flagged = existing?.possibleIdentifiers ?? [];
@@ -191,6 +199,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
         const edit: VisitEdit = {
           version: existing.version, visitDate, visitType, data: toSave,
           sourceText: sourceText.trim() || null, sourcePageRef: sourcePageRef.trim() || null, scanIds,
+          ...(branchId && branchId !== existing.branchId ? { branchId } : {}),
           ...(verify ? { verify: true } : {}),
         };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/visits/${existing.id}`, { method: 'PATCH', body: edit });
@@ -200,6 +209,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           sourceText: historical ? sourceText.trim() || null : null,
           sourcePageRef: historical ? sourcePageRef.trim() || null : null,
           scanIds,
+          ...(branchId ? { branchId } : {}),
         };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/patients/${patient.id}/visits`, { method: 'POST', body });
       }
@@ -304,6 +314,14 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
                   <option value="follow_up">Follow-up · पुढील भेट</option>
                 </select>
               </label>
+              {branchChoices.length > 1 && (
+                <label className="field">
+                  <span>Branch</span>
+                  <select value={branchId || mainBranch} onChange={(e) => setBranchId(e.target.value)}>
+                    {branchChoices.map((b) => <option key={b.id} value={b.id}>{b.name}{b.status === 'closed' ? ' (closed)' : ''}</option>)}
+                  </select>
+                </label>
+              )}
             </div>
             {!readOnly && <button type="button" onClick={copyPrevious}>Copy from previous visit</button>}
             {note && <p className="muted" role="status">{note}</p>}

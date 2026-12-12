@@ -9,6 +9,7 @@ import { ScanPages } from '../scans.tsx';
 import { ConsentSection } from '../ConsentSection.tsx';
 import { IdentitySection } from '../IdentitySection.tsx';
 import { PatientViews } from './AccessLogPage.tsx';
+import { useBranches } from './BranchesPage.tsx';
 
 /** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
 export function Notice({ state }: { state: unknown }) {
@@ -85,6 +86,9 @@ export function PatientPage() {
 
 function TimelineList({ orgId, patientId }: { orgId: string; patientId: string }) {
   const nameOf = useNames(orgId);
+  const branches = useBranches(orgId);
+  // Name the branch only when the practice has more than one.
+  const branchOf = (id: string) => ((branches.data?.length ?? 0) > 1 ? branches.data!.find((b) => b.id === id)?.name : undefined);
   const tl = useQuery({
     queryKey: ['timeline', orgId, patientId],
     queryFn: () => api<Timeline>(`/api/practices/${orgId}/patients/${patientId}/timeline`),
@@ -112,6 +116,7 @@ function TimelineList({ orgId, patientId }: { orgId: string; patientId: string }
                 {v.daysSincePrevious === null ? 'Earliest visit' : `${v.daysSincePrevious} days after the previous visit`}
                 {' · '}
                 {v.entryMode === 'historical' ? 'entered from paper' : 'new visit'}
+                {branchOf(v.branchId) && <> · at {branchOf(v.branchId)}</>}
                 {v.scanCount > 0 && <> · {v.scanCount} scanned {v.scanCount === 1 ? 'page' : 'pages'}</>}
                 {' · '}
                 entered by {nameOf(v.enteredBy)}

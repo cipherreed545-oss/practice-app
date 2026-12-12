@@ -24,7 +24,8 @@ D_SCAN = "d4000000-0000-0000-0000-0000000000d1"
 @pytest.fixture(scope="module", autouse=True)
 def practice_d(db):
     sql = ["set session_replication_role = replica;",
-           f"insert into organizations(id, name) values ('{ORG_D}', 'Practice D (dummy, roles tests)');"]
+           f"insert into organizations(id, name) values ('{ORG_D}', 'Practice D (dummy, roles tests)');",
+           f"insert into branches(org_id, name, is_main) values ('{ORG_D}', 'Main branch', true);"]
     for name, (uid, roles) in D.items():
         sql.append(f"insert into users(id, email) values ('{uid}', 'd_{name}@example.test');")
         sql.append(f"insert into memberships(user_id, org_id, roles) values ('{uid}', '{ORG_D}', '{{{roles}}}');")
@@ -32,9 +33,10 @@ def practice_d(db):
     sql += [
         f"insert into patients(id, org_id, code) values ('{D_PATIENT}', '{ORG_D}', 'D-001');",
         f"insert into patient_identity values ('{D_PATIENT}', '{ORG_D}', 'Dummy Person D1', '000', 'x');",
-        f"insert into visits(id, org_id, patient_id, visit_date, visit_type, status, schema_version, data) values "
-        f"('{D_VISIT}', '{ORG_D}', '{D_PATIENT}', '2024-01-01', 'first_visit', 'draft', '1.0', '{{}}'),"
-        f"('{D_VISIT2}', '{ORG_D}', '{D_PATIENT}', '2024-02-01', 'follow_up', 'draft', '1.0', '{{}}');",
+        f"insert into visits(id, org_id, patient_id, visit_date, visit_type, status, schema_version, data, branch_id) "
+        f"select v.id, '{ORG_D}', '{D_PATIENT}', v.d, v.t, 'draft', '1.0', '{{}}', b.id from branches b, (values "
+        f"('{D_VISIT}'::uuid, '2024-01-01'::date, 'first_visit'), ('{D_VISIT2}', '2024-02-01', 'follow_up')) v(id, d, t) "
+        f"where b.org_id = '{ORG_D}' and b.is_main;",
         f"insert into visit_reviews(org_id, visit_id, action, note) values ('{ORG_D}', '{D_VISIT}', 'sent_back', 'Dummy note');",
         f"insert into scans(id, org_id, patient_id, object_key, content_type, byte_size, sha256, width, height, page_number) "
         f"values ('{D_SCAN}', '{ORG_D}', '{D_PATIENT}', 'org/{ORG_D}/patient/{D_PATIENT}/{D_SCAN}.png', 'image/png', 1, "
