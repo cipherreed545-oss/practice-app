@@ -173,6 +173,8 @@ export interface NewVisit {
   scanIds?: string[];
   /** Where the visit took place. Left out: the practice's main branch. */
   branchId?: string;
+  /** The appointment this visit was started from (its consultation is linked to the visit). */
+  appointmentId?: string;
 }
 
 export interface VisitEdit {
@@ -308,7 +310,7 @@ export interface DevAccountList {
 }
 
 export type AccessKind = 'patient' | 'timeline' | 'visit' | 'identity' | 'identity_search' | 'scans' | 'scan_image'
-  | 'consents' | 'members' | 'review_queue' | 'access_log';
+  | 'consents' | 'members' | 'review_queue' | 'access_log' | 'schedule' | 'queue';
 
 /** One view of a record. Search words are never kept, only how many results a search returned. */
 export interface AccessLogEntry {
@@ -472,6 +474,134 @@ export interface Term {
 
 export interface TermList {
   terms: Term[];
+}
+
+// ---- Appointments and the live queue (clinic suite step 2, migration 016) -----------------------
+
+export const APPOINTMENT_KINDS = ['in_clinic', 'video', 'new_patient', 'therapy'] as const;
+export type AppointmentKind = (typeof APPOINTMENT_KINDS)[number];
+export const APPOINTMENT_KIND_LABELS: Record<AppointmentKind, string> = {
+  in_clinic: 'In clinic',
+  video: 'Video',
+  new_patient: 'New patient',
+  therapy: 'Therapy',
+};
+
+export type AppointmentStatus = 'booked' | 'checked_in' | 'in_consult' | 'done' | 'cancelled' | 'no_show';
+export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+  booked: 'Booked',
+  checked_in: 'Waiting',
+  in_consult: 'In consultation',
+  done: 'Done',
+  cancelled: 'Cancelled',
+  no_show: 'Did not come',
+};
+
+export interface Room {
+  id: string;
+  branchId: string;
+  name: string;
+  status: 'active' | 'closed';
+  createdAt: string;
+}
+
+export interface RoomList {
+  rooms: Room[];
+}
+
+/** Someone who can be booked: practitioners, visiting practitioners and therapists. */
+export interface ScheduleStaff {
+  userId: string;
+  displayName: string | null;
+  roles: Role[];
+}
+
+export interface Appointment {
+  id: string;
+  branchId: string;
+  patientId: string;
+  patientCode: string;
+  /** Shown only to roles that may see names (admins, practitioners, front desk); null for others. */
+  patientName: string | null;
+  kind: AppointmentKind;
+  walkIn: boolean;
+  staffId: string | null;
+  roomId: string | null;
+  startsAt: string;
+  endsAt: string;
+  status: AppointmentStatus;
+  queueNumber: number | null;
+  checkedInAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** The visit opened from this appointment; shown only to roles that read visits. */
+  visitId: string | null;
+}
+
+export interface AppointmentList {
+  appointments: Appointment[];
+}
+
+export interface NewAppointment {
+  branchId: string;
+  patientId: string;
+  kind: AppointmentKind;
+  staffId: string;
+  roomId?: string | null;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface NewWalkIn {
+  branchId: string;
+  patientId: string;
+  kind: Exclude<AppointmentKind, 'video'>;
+  staffId?: string | null;
+  roomId?: string | null;
+}
+
+export interface AppointmentMove {
+  branchId?: string;
+  kind?: AppointmentKind;
+  staffId?: string;
+  roomId?: string | null;
+  startsAt?: string;
+  endsAt?: string;
+}
+
+export interface BlockedTime {
+  id: string;
+  staffId: string | null;
+  roomId: string | null;
+  kind: 'leave' | 'blocked';
+  startsAt: string;
+  endsAt: string;
+  status: 'active' | 'cancelled';
+}
+
+export interface BlockedTimeList {
+  blockedTimes: BlockedTime[];
+}
+
+export interface NewBlockedTime {
+  staffId?: string | null;
+  roomId?: string | null;
+  kind: 'leave' | 'blocked';
+  startsAt: string;
+  endsAt: string;
+}
+
+/** Saved leave or blocked time, with the appointments still booked inside it (they are not cancelled). */
+export interface SavedBlockedTime {
+  blockedTime: BlockedTime;
+  clashes: Appointment[];
+}
+
+/** The live queue of one branch for today (India time). */
+export interface Queue {
+  day: string;
+  branchId: string;
+  appointments: Appointment[];
 }
 
 // ---- Reading scanned pages with AI (clinic suite step 5) -------------------------------------------

@@ -185,6 +185,17 @@ async function possibleIdentifiers(ctx: PracticeContext, visit: Omit<Visit, 'rev
 export const IDENTIFIER_WARNING =
   "This visit may contain the patient's name or phone number. The places are marked on the visit; replace them with [name].";
 
+/** The appointment a new visit is started from: same patient, and only clinicians may start one. */
+async function appointmentFor(ctx: PracticeContext, id: string, patientId: string): Promise<{ id: string; branchId: string }> {
+  if (!allowed(ctx, 'startConsult')) throw new HttpError(403, 'Only a practitioner or admin can start a consultation.');
+  const r = await ctx.tx.query<{ id: string; branchId: string; patientId: string }>(
+    'select id, branch_id as "branchId", patient_id as "patientId" from appointments where id = $1 and org_id = $2', [id, ctx.orgId]);
+  const a = r.rows[0];
+  if (!a) throw new HttpError(400, 'That appointment was not found.');
+  if (a.patientId !== patientId) throw new HttpError(400, 'That appointment is for another patient.');
+  return a;
+}
+
 export async function loadVisit(ctx: PracticeContext, visitId: string): Promise<Visit> {
   const r = await ctx.tx.query<Omit<Visit, 'reviews' | 'possibleIdentifiers'>>(`select ${VISIT_COLUMNS} ${FROM_VISITS} where v.id = $1 and v.org_id = $2`, [visitId, ctx.orgId]);
   const visit = r.rows[0];
@@ -237,6 +248,7 @@ export async function visitRoutes(app: FastifyInstance) {
           properties: {
             visitDate, visitType, entryMode: { type: 'string', enum: ['new', 'historical'] },
             schemaVersion: { type: 'string', minLength: 1, maxLength: 20 }, data: formData, sourceText, sourcePageRef, scanIds, branchId,
+            appointmentId: { type: 'string', format: 'uuid' },
           },
         },
         response: { 201: savedResponse },
@@ -254,12 +266,19 @@ export async function visitRoutes(app: FastifyInstance) {
         });
         await checkVisitData(ctx.tx, body.schemaVersion, data);
         const warnings = await warningsFor(ctx, patientId, null, body.visitDate, body.visitType);
+        const appointment = body.appointmentId ? await appointmentFor(ctx, body.appointmentId, patientId) : null;
         const r = await ctx.tx.query<{ id: string }>(
           `insert into visits(org_id, patient_id, visit_date, visit_type, entry_mode, schema_version, data, source_text, source_page_ref, scan_ids, branch_id)
            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
           [ctx.orgId, patientId, body.visitDate, body.visitType, body.entryMode, body.schemaVersion, data,
-            body.sourceText ?? null, body.sourcePageRef ?? null, body.scanIds ?? [], body.branchId ?? null],
+            body.sourceText ?? null, body.sourcePageRef ?? null, body.scanIds ?? [], body.branchId ?? appointment?.branchId ?? null],
         );
+        if (appointment) {
+          // A checked-in patient's consultation starts now; the database links the visit once (migration 016).
+          await ctx.tx.query(
+            `update appointments set status = case when status = 'checked_in' then 'in_consult' else status end, visit_id = $3
+              where id = $1 and org_id = $2`, [appointment.id, ctx.orgId, r.rows[0]!.id]);
+        }
         const visit = await loadVisit(ctx, r.rows[0]!.id);
         if (visit.possibleIdentifiers?.length) warnings.push(IDENTIFIER_WARNING);
         return { visit, warnings };
