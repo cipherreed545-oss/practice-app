@@ -34,6 +34,8 @@ export type Ability =
   | 'consent'           // record a patient's consent
   | 'restoreScans'      // unmark an identity page, restore a withdrawn page
   | 'manageMedicines'   // add, rename, retire medicines in the practice's list
+  | 'stock'             // see pharmacy stock, batches and their history
+  | 'manageStock'       // receive and adjust stock, set reorder levels
   | 'admin';            // people, access log
 
 const ABILITIES: Record<Ability, readonly Role[]> = {
@@ -46,6 +48,8 @@ const ABILITIES: Record<Ability, readonly Role[]> = {
   consent: ['admin', 'practitioner', 'visiting_practitioner'],
   restoreScans: ['admin', 'practitioner', 'visiting_practitioner'],
   manageMedicines: ['admin', 'practitioner'],
+  stock: ['admin', 'practitioner', 'visiting_practitioner', 'pharmacist'],
+  manageStock: ['admin', 'pharmacist'],
   admin: ['admin'],
 };
 
