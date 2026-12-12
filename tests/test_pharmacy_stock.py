@@ -224,3 +224,83 @@ def test_renaming_a_medicine_keeps_its_stock():
     ok("admin", f"update formulary set name = 'Triphala vati 500 mg (dummy)' where id = '{MED['triphala']}';")
     ok("admin", f"update formulary set id = gen_random_uuid() where id = '{MED['triphala']}';")
     assert ok("pharm", f"select medicine, on_hand from batch_stock where id = '{b}';") == "Triphala vati 500 mg (dummy)|9"
+
+
+# Migration 021: transfers between branches -------------------------------------------------------
+
+def transfer(batch_id, qty, dest=SECOND):
+    return f"select transfer_stock('{ORG}', '{batch_id}', '{dest}', {qty}, 'For the weekend clinic');"
+
+
+def batch_at(branch, batch_no):
+    return _psql(f"select id from stock_batches where branch_id = '{branch}' and batch_no = '{batch_no}';").stdout.strip()
+
+
+def test_a_transfer_moves_stock_into_the_same_batch_at_the_other_branch():
+    b = ok("pharm", receive("pharm", "TR-1", 100))
+    there = ok("pharm", transfer(b, 30))
+    assert there == batch_at(SECOND, "TR-1") and there != b
+    assert on_hand(b) == 70 and on_hand(there) == 30
+    assert ok("pharm", f"select medicine_id, expires_on, unit from stock_batches where id = '{there}';") == \
+        f"{MED['ashwa']}|2030-06-30|g"
+    # A second transfer adds to the same batch there, and stock can come back.
+    assert ok("admin", transfer(b, 10)) == there
+    assert ok("pharm", transfer(there, 5, dest=MAIN)) == b
+    assert on_hand(b) == 65 and on_hand(there) == 35
+    kinds = _psql(f"select kind, quantity from stock_movements where transfer_id is not null and batch_id in ('{b}', '{there}') "
+                  f"order by created_at, quantity;").stdout.split()
+    assert kinds == ["transfer_out|-30", "transfer_in|30", "transfer_out|-10", "transfer_in|10", "transfer_out|-5", "transfer_in|5"]
+
+
+def test_a_transfer_cannot_send_more_than_there_is_expired_stock_or_to_the_same_or_a_closed_branch():
+    b = ok("pharm", receive("pharm", "TR-2", 10))
+    fails("pharm", transfer(b, 11), "Not enough stock")
+    fails("pharm", transfer(b, 0), "more than 0")
+    fails("pharm", transfer(b, 1, dest=MAIN), "different branch")
+    fails("pharm", transfer(b, 1, dest=CLOSED), "open branch")
+    old = ok("pharm", receive("pharm", "TR-OLD", 10, expires="2020-03-31"))
+    fails("pharm", transfer(old, 1), "expired on 2020-03-31 and cannot be sent")
+    assert on_hand(b) == 10 and on_hand(old) == 10
+    assert batch_at(SECOND, "TR-2") == ""
+
+
+def test_a_transfer_is_refused_when_the_batch_at_the_other_branch_differs():
+    ok("pharm", receive("pharm", "TR-3", 5, branch=SECOND, expires="2031-01-31"))
+    b = ok("pharm", receive("pharm", "TR-3", 5, expires="2031-02-28"))
+    fails("pharm", transfer(b, 1), "different expiry date or unit")
+
+
+def test_transfers_are_for_admins_and_pharmacists_in_their_own_practice():
+    b = ok("pharm", receive("pharm", "TR-4", 10))
+    for who in ("pract", "entry", "front", "therapist"):
+        fails(who, transfer(b, 1))
+    fails("b_admin", transfer(b, 1))
+    fails("b_admin", f"select transfer_stock('{ORG_B}', '{b}', {B_MAIN_SQL}, 1);")
+    assert on_hand(b) == 10
+
+
+def test_stock_cannot_be_made_from_nothing_with_a_lone_or_unequal_transfer():
+    b = ok("pharm", receive("pharm", "TR-5", 10))
+    there = ok("pharm", transfer(b, 1))
+    lone_in = (f"insert into stock_movements(org_id, batch_id, kind, quantity, transfer_id) values "
+               f"('{ORG}', '{there}', 'transfer_in', 500, gen_random_uuid());")
+    fails("pharm", lone_in, "same stock into another")
+    t = "'7f000000-0000-0000-0000-000000000001'"
+    unequal = (f"insert into stock_movements(org_id, batch_id, kind, quantity, transfer_id) values "
+               f"('{ORG}', '{b}', 'transfer_out', -1, {t}), ('{ORG}', '{there}', 'transfer_in', 50, {t});")
+    fails("pharm", unequal, "same stock into another")
+    other_med = ok("pharm", receive("pharm", "TR-5V", 10, med="triphala", unit="tablet", branch=SECOND))
+    t2 = "'7f000000-0000-0000-0000-000000000002'"
+    mismatched = (f"insert into stock_movements(org_id, batch_id, kind, quantity, transfer_id) values "
+                  f"('{ORG}', '{b}', 'transfer_out', -1, {t2}), ('{ORG}', '{other_med}', 'transfer_in', 1, {t2});")
+    fails("pharm", mismatched, "same stock into another")
+    fails("pharm", f"insert into stock_movements(org_id, batch_id, kind, quantity) values ('{ORG}', '{there}', 'transfer_in', 5);")
+    assert on_hand(b) == 9 and on_hand(there) == 1 and on_hand(other_med) == 10
+
+
+def test_both_sides_of_a_transfer_are_in_the_audit_log():
+    b = ok("pharm", receive("pharm", "TR-6", 10))
+    there = ok("pharm", transfer(b, 4))
+    n = _psql(f"select count(*) from stock_movements m join audit_log a on a.table_name = 'stock_movements' "
+              f"and a.row_id = m.id and a.action = 'INSERT' where m.transfer_id is not null and m.batch_id in ('{b}', '{there}');").stdout.strip()
+    assert n == "2"

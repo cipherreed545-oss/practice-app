@@ -96,6 +96,37 @@ describe('pharmacy page', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ branchId: MAIN_BRANCH.id, medicineId: CHURNA, reorderLevel: 200 }));
   });
 
+  it('sends stock to another branch and shows it in the history', async () => {
+    signedIn();
+    const BANER = { ...MAIN_BRANCH, id: 'a6000000-0000-0000-0000-000000000002', name: 'Baner (dummy)', isMain: false };
+    const calls = fakeApi({
+      'GET /api/me': { body: me(['pharmacist']) }, ...routes({
+        [`GET /api/practices/${A}/branches`]: { body: { branches: [MAIN_BRANCH, BANER] } },
+        [`POST ${stockApi}/batches/b3/transfer`]: { body: {
+          from: batch({ id: 'b3', batchNo: 'V-1', expiresOn: '2030-06-30', onHand: 12 }),
+          to: batch({ id: 'b9', branchId: BANER.id, batchNo: 'V-1', expiresOn: '2030-06-30', onHand: 8 }) } },
+        [`GET ${stockApi}/batches/b3/movements`]: { body: { batch: {}, movements: [
+          { id: 'm1', kind: 'received', quantity: 20, reason: null, reference: 'INV 1', note: null, otherBranchId: null, createdBy: null, createdAt: '2026-12-01T10:00:00Z' },
+          { id: 'm2', kind: 'transfer_out', quantity: -8, reason: null, reference: null, note: null, otherBranchId: BANER.id, createdBy: null, createdAt: '2026-12-02T10:00:00Z' },
+        ] } },
+      }),
+    });
+    renderAt(`/practices/${A}/pharmacy`);
+    expect(await screen.findByRole('combobox', { name: 'Branch' })).toHaveValue(MAIN_BRANCH.id);
+    await userEvent.click(await screen.findByRole('button', { name: 'Send Dummy vati, batch V-1 to another branch' }));
+    expect(screen.queryByRole('button', { name: 'Send Dummy vati, batch V-OLD to another branch' })).not.toBeInTheDocument();
+    const form = within(screen.getByRole('form', { name: 'Send Dummy vati, batch V-1 to another branch' }));
+    expect(form.getByLabelText('To branch')).toHaveValue(BANER.id);
+    await userEvent.type(form.getByLabelText('How many'), '8');
+    await userEvent.click(form.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Sent 8 tablets of Dummy vati, batch V-1, to Baner (dummy). 12 tablets left here; 8 tablets there.');
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ toBranchId: BANER.id, quantity: 8, note: null });
+    await userEvent.click(screen.getByRole('button', { name: 'History of Dummy vati, batch V-1' }));
+    const history = within(await screen.findByRole('table', { name: 'History of Dummy vati, batch V-1' }));
+    expect(history.getByText('Sent to Baner (dummy)')).toBeInTheDocument();
+    expect(history.getByText('Received, invoice INV 1')).toBeInTheDocument();
+  });
+
   it('lets a practitioner look but not change anything', async () => {
     signedIn();
     fakeApi({ 'GET /api/me': { body: me(['practitioner']) }, ...routes() });

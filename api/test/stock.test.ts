@@ -173,6 +173,38 @@ describe('low stock and expiry', () => {
   });
 });
 
+describe('moving stock between branches', () => {
+  it('sends stock to the same batch at another branch and shows both ends in the history', async () => {
+    const b = (await receive('pharm', { batchNo: 'TR-1', quantity: 60 })).json();
+    const res = await call('pharm', 'POST', `/stock/batches/${b.id}/transfer`, { toBranchId: SECOND, quantity: 25, note: 'Weekend clinic' });
+    expect(res.statusCode, res.body).toBe(200);
+    const { from, to } = res.json();
+    expect(from).toMatchObject({ id: b.id, branchId: MAIN, onHand: 35 });
+    expect(to).toMatchObject({ branchId: SECOND, batchNo: 'TR-1', expiresOn: b.expiresOn, unit: 'g', onHand: 25 });
+    const out = (await call('pract', 'GET', `/stock/batches/${b.id}/movements`)).json().movements.at(-1);
+    expect(out).toMatchObject({ kind: 'transfer_out', quantity: -25, otherBranchId: SECOND, note: 'Weekend clinic' });
+    const into = (await call('pract', 'GET', `/stock/batches/${to.id}/movements`)).json().movements;
+    expect(into).toEqual([expect.objectContaining({ kind: 'transfer_in', quantity: 25, otherBranchId: MAIN })]);
+  });
+
+  it('refuses expired stock, too much, the same branch and anyone but admins and pharmacists', async () => {
+    const b = (await receive('pharm', { batchNo: 'TR-2', quantity: 5 })).json();
+    const tooMuch = await call('pharm', 'POST', `/stock/batches/${b.id}/transfer`, { toBranchId: SECOND, quantity: 6 });
+    expect(tooMuch.statusCode).toBe(400);
+    expect(tooMuch.json().error).toMatch(/Not enough stock/);
+    expect((await call('pharm', 'POST', `/stock/batches/${b.id}/transfer`, { toBranchId: MAIN, quantity: 1 })).json().error)
+      .toMatch(/different branch/);
+    const old = (await receive('pharm', { batchNo: 'TR-OLD', quantity: 5, expiresOn: '2020-05-31' })).json();
+    expect((await call('pharm', 'POST', `/stock/batches/${old.id}/transfer`, { toBranchId: SECOND, quantity: 1 })).json().error)
+      .toMatch(/expired on 2020-05-31 and cannot be sent/);
+    expect((await call('pract', 'POST', `/stock/batches/${b.id}/transfer`, { toBranchId: SECOND, quantity: 1 })).statusCode).toBe(403);
+    expect((await call('b_admin', 'POST', `/stock/batches/${b.id}/transfer`, { toBranchId: SECOND, quantity: 1 })).statusCode).toBe(404);
+    const bMain = (await call('b_admin', 'GET', '/branches', undefined, DEV_PRACTICES.B)).json().branches[0].id;
+    expect((await call('pharm', 'POST', `/stock/batches/${b.id}/transfer`, { toBranchId: bMain, quantity: 1 })).statusCode).toBe(404);
+    expect((await overview()).batches.find((x: { id: string }) => x.id === b.id).onHand).toBe(5);
+  });
+});
+
 describe('the medicine list', () => {
   it('gives each medicine its id', async () => {
     const res = await call('pharm', 'GET', '/formulary');

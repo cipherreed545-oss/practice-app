@@ -6,7 +6,8 @@ import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ADJUST_REASONS, ADJUST_REASON_LABELS, STOCK_UNITS, STOCK_UNIT_LABELS, can,
-  type AdjustReason, type StockBatch, type StockMedicine, type StockMovement, type StockOverview, type StockUnit,
+  type AdjustReason, type Branch, type StockBatch, type StockMedicine, type StockMovement, type StockOverview,
+  type StockTransferred, type StockUnit,
 } from '@practice/shared';
 import { api } from '../api.ts';
 import { ErrorMessage, NotFound, formatDate, formatDateTime, useCurrentPractice } from '../ui.tsx';
@@ -67,7 +68,7 @@ function Pharmacy({ orgId, canManage }: { orgId: string; canManage: boolean }) {
           <Alerts stock={stock.data} />
           {canManage && <ReceiveForm orgId={orgId} stock={stock.data} onDone={done} />}
           <MedicineTable orgId={orgId} stock={stock.data} canManage={canManage} onDone={done} />
-          <BatchTable orgId={orgId} stock={stock.data} canManage={canManage} onDone={done} />
+          <BatchTable orgId={orgId} stock={stock.data} canManage={canManage} branches={branches.data} onDone={done} />
         </>
       )}
     </main>
@@ -215,34 +216,39 @@ function ReorderLevel({ orgId, branchId, medicine: m, onDone }: {
   );
 }
 
-function BatchTable({ orgId, stock, canManage, onDone }: {
-  orgId: string; stock: StockOverview; canManage: boolean; onDone: (text: string) => Promise<void>;
+function BatchTable({ orgId, stock, canManage, branches, onDone }: {
+  orgId: string; stock: StockOverview; canManage: boolean; branches: Branch[]; onDone: (text: string) => Promise<void>;
 }) {
   return (
     <section className="card" aria-label="Batches">
       <h2>Batches ({stock.batches.length})</h2>
       {stock.batches.length === 0 ? <p className="muted">No stock at this branch yet.</p> : (
         <ul className="medicines">
-          {stock.batches.map((b) => <BatchRow key={b.id} orgId={orgId} batch={b} canManage={canManage} onDone={onDone} />)}
+          {stock.batches.map((b) => <BatchRow key={b.id} orgId={orgId} batch={b} canManage={canManage} branches={branches} onDone={onDone} />)}
         </ul>
       )}
     </section>
   );
 }
 
-function BatchRow({ orgId, batch: b, canManage, onDone }: {
-  orgId: string; batch: StockBatch; canManage: boolean; onDone: (text: string) => Promise<void>;
+function BatchRow({ orgId, batch: b, canManage, branches, onDone }: {
+  orgId: string; batch: StockBatch; canManage: boolean; branches: Branch[]; onDone: (text: string) => Promise<void>;
 }) {
-  const [open, setOpen] = useState<'adjust' | 'history' | null>(null);
+  const [open, setOpen] = useState<'adjust' | 'send' | 'history' | null>(null);
   const label = `${b.medicine}, batch ${b.batchNo}`;
+  const others = branches.filter((x) => x.status === 'active' && x.id !== b.branchId);
   return (
     <li>
       {label}: {qty(b.onHand, b.unit)}, expires {formatDate(b.expiresOn)}
       {b.expired && <strong> Expired</strong>}{b.expiringSoon && <strong> Expires soon</strong>}{' '}
       {canManage && <button type="button" aria-label={`Adjust ${label}`} onClick={() => setOpen(open === 'adjust' ? null : 'adjust')}>Adjust</button>}{' '}
+      {canManage && !b.expired && others.length > 0 && (
+        <button type="button" aria-label={`Send ${label} to another branch`} onClick={() => setOpen(open === 'send' ? null : 'send')}>Send to another branch</button>
+      )}{' '}
       <button type="button" aria-label={`History of ${label}`} onClick={() => setOpen(open === 'history' ? null : 'history')}>History</button>
       {open === 'adjust' && <AdjustForm orgId={orgId} batch={b} onDone={async (t) => { setOpen(null); await onDone(t); }} />}
-      {open === 'history' && <History orgId={orgId} batch={b} />}
+      {open === 'send' && <SendForm orgId={orgId} batch={b} branches={others} onDone={async (t) => { setOpen(null); await onDone(t); }} />}
+      {open === 'history' && <History orgId={orgId} batch={b} branches={branches} />}
     </li>
   );
 }
@@ -293,9 +299,50 @@ function AdjustForm({ orgId, batch: b, onDone }: { orgId: string; batch: StockBa
   );
 }
 
-const KIND_LABELS: Record<string, string> = { received: 'Received', adjusted: 'Adjusted' };
+function SendForm({ orgId, batch: b, branches, onDone }: {
+  orgId: string; batch: StockBatch; branches: Branch[]; onDone: (text: string) => Promise<void>;
+}) {
+  const [to, setTo] = useState(branches.length === 1 ? branches[0]!.id : '');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const r = await api<StockTransferred>(`/api/practices/${orgId}/stock/batches/${b.id}/transfer`, {
+        method: 'POST', body: { toBranchId: to, quantity: Number(amount), note: note.trim() || null },
+      });
+      const name = branches.find((x) => x.id === to)?.name ?? 'the other branch';
+      await onDone(`Sent ${qty(Number(amount), b.unit)} of ${b.medicine}, batch ${b.batchNo}, to ${name}. ` +
+        `${qty(r.from.onHand, b.unit)} left here; ${qty(r.to.onHand, b.unit)} there.`);
+    } catch (err) {
+      setError(err);
+    }
+  }
+  return (
+    <form className="card" onSubmit={submit} aria-label={`Send ${b.medicine}, batch ${b.batchNo} to another branch`}>
+      <label className="field"><span>To branch</span>
+        <select required value={to} onChange={(e) => setTo(e.target.value)}>
+          <option value="">Choose…</option>
+          {branches.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      </label>
+      <label className="field"><span>How many</span>
+        <input required type="number" min={1} max={b.onHand} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </label>
+      <label className="field"><span>Note (optional)</span>
+        <input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <button type="submit" className="primary" disabled={!to || !amount}>Send</button>
+      {error !== null && <ErrorMessage error={error} />}
+    </form>
+  );
+}
 
-function History({ orgId, batch: b }: { orgId: string; batch: StockBatch }) {
+const KIND_LABELS: Record<string, string> = { received: 'Received', adjusted: 'Adjusted', transfer_out: 'Sent to', transfer_in: 'Came from' };
+
+function History({ orgId, batch: b, branches }: { orgId: string; batch: StockBatch; branches: Branch[] }) {
   const names = useNames(orgId);
   const r = useQuery({
     queryKey: ['stock', orgId, 'movements', b.id],
@@ -312,6 +359,7 @@ function History({ orgId, batch: b }: { orgId: string; batch: StockBatch }) {
             <td>{formatDateTime(m.createdAt)}</td>
             <td>
               {KIND_LABELS[m.kind] ?? m.kind}
+              {m.otherBranchId && ` ${branches.find((x) => x.id === m.otherBranchId)?.name ?? 'another branch'}`}
               {m.reason && `: ${ADJUST_REASON_LABELS[m.reason]}`}
               {m.reference && `, invoice ${m.reference}`}
               {m.note && `. ${m.note}`}
