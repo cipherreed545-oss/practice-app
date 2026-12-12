@@ -1,0 +1,25 @@
+{
+  "status": "DRAFT: not yet checked by the practice's chartered accountant",
+  "rules": [
+    "Amounts are in paise (100 paise = 1 rupee). Prices on the price list include GST, as an MRP does.",
+    "Line total = quantity x unit price - discount.",
+    "Taxable value = line total x 10000 / (10000 + rate in basis points), rounded to the nearest paisa (half up). 500 basis points = 5%.",
+    "GST = line total - taxable value. CGST = GST - floor(GST / 2), SGST = floor(GST / 2): an odd paisa goes to CGST.",
+    "A branch with no GSTIN charges no GST (rate 0). The invoice totals are the sums of its lines."
+  ],
+  "lines": [
+    {"name": "Consultation, exempt", "quantity": 1, "unit_price": 50000, "discount": 0, "rate_bp": 0, "taxable": 50000, "cgst": 0, "sgst": 0, "total": 50000},
+    {"name": "Two packs of a medicine at Rs 180, 5%", "quantity": 2, "unit_price": 18000, "discount": 0, "rate_bp": 500, "taxable": 34286, "cgst": 857, "sgst": 857, "total": 36000},
+    {"name": "One medicine at Rs 100, 5%", "quantity": 1, "unit_price": 10000, "discount": 0, "rate_bp": 500, "taxable": 9524, "cgst": 238, "sgst": 238, "total": 10000},
+    {"name": "Odd paisa of GST goes to CGST, 5%", "quantity": 1, "unit_price": 105, "discount": 0, "rate_bp": 500, "taxable": 100, "cgst": 3, "sgst": 2, "total": 105},
+    {"name": "Other item at Rs 118, 18%", "quantity": 1, "unit_price": 11800, "discount": 0, "rate_bp": 1800, "taxable": 10000, "cgst": 900, "sgst": 900, "total": 11800},
+    {"name": "Medicine at Rs 210 with Rs 10 off, 5%", "quantity": 1, "unit_price": 21000, "discount": 1000, "rate_bp": 500, "taxable": 19048, "cgst": 476, "sgst": 476, "total": 20000},
+    {"name": "Three at Rs 33.33, 5%", "quantity": 3, "unit_price": 3333, "discount": 0, "rate_bp": 500, "taxable": 9523, "cgst": 238, "sgst": 238, "total": 9999},
+    {"name": "Rounding at 18%", "quantity": 1, "unit_price": 99, "discount": 0, "rate_bp": 1800, "taxable": 84, "cgst": 8, "sgst": 7, "total": 99},
+    {"name": "Rounding at 12%", "quantity": 1, "unit_price": 100, "discount": 0, "rate_bp": 1200, "taxable": 89, "cgst": 6, "sgst": 5, "total": 100}
+  ],
+  "invoices": [
+    {"name": "Consultation and two packs of medicine, registered branch",
+     "lines": [0, 1], "taxable": 84286, "cgst": 857, "sgst": 857, "total": 86000}
+  ]
+}
