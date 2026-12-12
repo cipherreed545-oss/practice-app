@@ -3,12 +3,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MeResponse, ReviewQueue, Visit } from '@practice/shared';
-import { A, fakeApi, meA, renderAt, signedIn } from './helpers.tsx';
+import { A, fakeApi, meA, renderAt, signedIn, MAIN_BRANCH } from './helpers.tsx';
 
 const PRACT = 'a1000000-0000-0000-0000-000000000002';
 const ENTRY = 'a1000000-0000-0000-0000-000000000003';
-const mePract: MeResponse = { userId: PRACT, email: 'a.practitioner@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['practitioner'] }] };
-const meAdmin: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000001', email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'] }] };
+const mePract: MeResponse = { userId: PRACT, email: 'a.practitioner@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['practitioner'], registration: 'checked' }] };
+const meAdmin: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000001', email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'], registration: null }] };
 const VID = 'a3000000-0000-0000-0000-000000000001';
 const PID = 'a2000000-0000-0000-0000-000000000001';
 const visitApi = `/api/practices/${A}/visits/${VID}`;
@@ -29,7 +29,7 @@ function draft(over: Partial<Visit> = {}): Visit {
     id: VID, patientId: PID, patientCode: 'P001', visitDate: '2020-01-10', visitType: 'first_visit', entryMode: 'historical',
     status: 'draft', schemaVersion: '2.0', data: { complaints: { items: [{ complaint: 'cough' }] } },
     sourceText: '[name] c/o cough. 1-1-1 x 7 दि', sourcePageRef: 'File 1, page 3', dataOrigin: 'manual',
-    enteredBy: ENTRY, verifiedBy: null, verifiedAt: null, createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], possibleIdentifiers: [], ...over,
+    enteredBy: ENTRY, verifiedBy: null, verifiedAt: null, createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], branchId: MAIN_BRANCH.id, possibleIdentifiers: [], ...over,
   };
 }
 

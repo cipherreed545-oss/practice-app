@@ -5,7 +5,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { can, type QueueEntry, type ReviewQueue } from '@practice/shared';
 import { api } from '../api.ts';
 import { useNames } from '../session.ts';
-import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
+import { ErrorMessage, NotFound, RegistrationNeeded, formatDate, useCurrentPractice } from '../ui.tsx';
 import { Notice } from './PatientPage.tsx';
 
 export function ReviewQueuePage() {
@@ -20,10 +20,10 @@ export function ReviewQueuePage() {
       </main>
     );
   }
-  return <Queue orgId={practice.id} canVerify={can(practice.roles, 'verify')} />;
+  return <Queue orgId={practice.id} canVerify={can(practice.roles, 'verify')} registered={practice.registration === 'checked'} />;
 }
 
-function Queue({ orgId, canVerify }: { orgId: string; canVerify: boolean }) {
+function Queue({ orgId, canVerify, registered }: { orgId: string; canVerify: boolean; registered: boolean }) {
   const location = useLocation();
   const nameOf = useNames(orgId);
   const q = useInfiniteQuery({
@@ -52,6 +52,7 @@ function Queue({ orgId, canVerify }: { orgId: string; canVerify: boolean }) {
         {waiting === 0 ? 'Nothing is waiting for review.' : `${waiting} ${waiting === 1 ? 'visit is' : 'visits are'} waiting for review.`}
         {!canVerify && ' Only practitioners can verify.'}
       </p>
+      {canVerify && !registered && <RegistrationNeeded orgId={orgId} />}
       {groups.map((g) => (
         <section key={g.patientId} className="card" aria-label={`Patient ${g.code}`}>
           <h2><Link to={`/practices/${orgId}/patients/${g.patientId}`}>Patient {g.code}</Link></h2>

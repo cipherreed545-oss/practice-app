@@ -80,7 +80,8 @@ def test_cannot_insert_patient_into_another_practice():
 
 def test_cannot_insert_visit_into_another_practice():
     must_fail("a_pract", f"insert into visits(org_id,patient_id,visit_date,visit_type,schema_version,data) "
-              f"values ('{ORG_B}','{PAT['B1']}','2024-01-01','first_visit','1.0','{{}}');", "row-level security")
+              f"values ('{ORG_B}','{PAT['B1']}','2024-01-01','first_visit','1.0','{{}}');",
+              "row-level security", "Choose an open branch of this practice")  # practice B's branches are not visible
 
 
 def test_cannot_attach_own_visit_to_another_practices_patient():
@@ -136,7 +137,7 @@ def test_practice_ai_settings_cannot_be_changed_by_the_app():
 
 
 def test_shared_vocabulary_is_read_only():
-    assert count("a_pract", "terminology") == 1
+    assert count("a_pract", "terminology", "kind = 'medicine' and code = 'm1'") == 1
     must_fail("a_admin", "insert into terminology(kind,code,label_en) values ('medicine','x','x');", "permission denied")
 
 

@@ -17,6 +17,7 @@ C_PATIENT = "c2000000-0000-0000-0000-0000000000c1"
 def practice_c(db):
     _psql("set session_replication_role = replica;\n"
           f"insert into organizations(id, name) values ('{ORG_C}', 'Practice C (dummy, admin tests)');\n"
+          f"insert into branches(org_id, name, is_main) values ('{ORG_C}', 'Main branch', true);\n"
           f"insert into users(id, email) values ('{C_ADMIN}', 'c_admin@example.test'), ('{C_PRACT}', 'c_pract@example.test');\n"
           f"insert into memberships(user_id, org_id, roles) values ('{C_ADMIN}', '{ORG_C}', '{{admin}}'), ('{C_PRACT}', '{ORG_C}', '{{practitioner}}');\n"
           f"insert into practice_staff values ('{ORG_C}', '{C_ADMIN}', 'c_admin (dummy)'), ('{ORG_C}', '{C_PRACT}', 'c_pract (dummy)');\n"

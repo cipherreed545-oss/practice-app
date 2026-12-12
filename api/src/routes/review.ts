@@ -4,7 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { QueueEntry, ReviewQueue, StaffList, Visit } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, logAccess, requireAbility, type PracticeContext } from '../practice.ts';
+import { inPractice, logAccess, requireAbility, type PracticeContext, requireCheckedRegistration } from '../practice.ts';
 import { practiceParams, uuid } from './schemas.ts';
 import { LATEST_REVIEWS_SQL, loadVisit, sentBackFrom, sentBackSchema, visitResponse, type LatestReview } from './visits.ts';
 
@@ -92,6 +92,7 @@ export async function reviewRoutes(app: FastifyInstance) {
       inPractice(request, request.params.orgId, async (ctx) => {
         const visit = await currentVisit(ctx, request.params.visitId, request.body.version);
         requireAbility(ctx, 'verify', 'Only a practitioner can verify a visit.');
+        await requireCheckedRegistration(ctx);
         if (visit.status === 'verified') throw new HttpError(409, 'This visit is already verified.');
         const r = await ctx.tx.query(
           "update visits set status = 'verified' where id = $1 and org_id = $2 and status = 'draft' and updated_at = $3::timestamptz",

@@ -77,11 +77,18 @@ def db():
     seed = ["set session_replication_role = replica;  -- seed raw rows without firing triggers"]
     seed.append(f"insert into organizations(id,name,allow_inhouse_training) values "
                 f"('{ORG_A}','Practice A',true),('{ORG_B}','Practice B',false);")
+    # Replica mode skips the trigger that makes each practice's main branch.
+    seed.append(f"insert into branches(org_id,name,is_main) values ('{ORG_A}','Main branch',true),('{ORG_B}','Main branch',true);")
     for n, (uid, org, role) in USERS.items():
         seed.append(f"insert into users(id,email) values ('{uid}','{n}@example.test');")
         if org:
             seed.append(f"insert into memberships(user_id, org_id, roles) values ('{uid}','{org}','{{{role}}}');")
             seed.append(f"insert into practice_staff values ('{org}','{uid}','{n} (dummy)');")
+    # Practitioners' registrations, already checked by the platform owner, so they can verify.
+    for n, (uid, org, role) in USERS.items():
+        if role == "practitioner":
+            seed.append(f"insert into practitioner_registrations(org_id,user_id,council,registration_number,valid_until,checked_at) "
+                        f"values ('{org}','{uid}','Dummy council','DUMMY-{n}','2099-12-31',now());")
     seed.append(f"insert into patients(id,org_id,code) values ('{PAT['A1']}','{ORG_A}','A-001'),"
                 f"('{PAT['A2']}','{ORG_A}','A-002'),('{PAT['B1']}','{ORG_B}','B-001');")
     seed.append(f"insert into patient_identity values ('{PAT['A1']}','{ORG_A}','Dummy Person A1','000','x'),"
@@ -89,8 +96,9 @@ def db():
     rows = [("A_draft", "A1", ORG_A, "draft"), ("A_ver", "A1", ORG_A, "verified"),
             ("A2_ver", "A2", ORG_A, "verified"), ("B_draft", "B1", ORG_B, "draft"), ("B_ver", "B1", ORG_B, "verified")]
     for k, p, o, st in rows:
-        seed.append(f"insert into visits(id,org_id,patient_id,visit_date,visit_type,status,schema_version,data) "
-                    f"values ('{VIS[k]}','{o}','{PAT[p]}','2024-01-01','first_visit','{st}','1.0','{{}}');")
+        seed.append(f"insert into visits(id,org_id,patient_id,visit_date,visit_type,status,schema_version,data,branch_id) "
+                    f"values ('{VIS[k]}','{o}','{PAT[p]}','2024-01-01','first_visit','{st}','1.0','{{}}',"
+                    f"(select id from branches where org_id = '{o}' and is_main));")
     pc = "insert into patient_consents(org_id,patient_id,purpose,status,given_by,notice_version,recorded_at) values "
     seed.append(pc + f"('{ORG_A}','{PAT['A1']}','ai_model_training','given','patient','n1','2024-01-01'),"
                 f"('{ORG_A}','{PAT['A2']}','ai_model_training','given','patient','n1','2024-01-01'),"

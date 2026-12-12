@@ -12,8 +12,11 @@ export const B = DEV_PRACTICES.B;
 export const meA: MeResponse = {
   userId: 'a1000000-0000-0000-0000-000000000003',
   email: 'a.entry@example.test',
-  practices: [{ id: A, name: 'Practice A (dummy)', roles: ['data_entry'] }],
+  practices: [{ id: A, name: 'Practice A (dummy)', roles: ['data_entry'], registration: null }],
 };
+
+/** Practice A's main branch: the only branch unless a test says otherwise. */
+export const MAIN_BRANCH = { id: 'a6000000-0000-0000-0000-000000000001', name: 'Main branch', isMain: true, status: 'active' as const, createdAt: '2026-01-01T00:00:00Z' };
 
 /** Dummy staff names, returned for any practice's /staff unless a test says otherwise. */
 export const STAFF = [
@@ -29,6 +32,7 @@ function defaultRoute(method: string, path: string): Reply | undefined {
   if (/\/patients\/[^/]+\/scans$/.test(path)) return { body: { scans: [] } };
   if (/\/patients\/[^/]+\/consents$/.test(path)) return { body: { current: [], history: [] } };
   if (/\/formulary$/.test(path)) return { body: { medicines: [] } };
+  if (path.endsWith('/branches')) return { body: { branches: [MAIN_BRANCH] } };
   return undefined;
 }
 
