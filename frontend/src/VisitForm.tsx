@@ -2,6 +2,7 @@
 // Fields of the "visit" section sit at the top level of the data; every other section is an object.
 import type { VisitData } from '@practice/shared';
 import { VISIT_FIELDS, type FormConfig, type FormField, type FormOption } from './formConfig.ts';
+import { TermPicker } from './TermPicker.tsx';
 
 type Value = unknown;
 
@@ -43,8 +44,13 @@ export function VisitForm({ config, data, visitType, readOnly = false, medicines
                 const place = top ? f.id : `${s.id}.${f.id}`;
                 const isFlagged = flagged.some((p) => p === place || p.startsWith(`${place}.`));
                 return (
-                  <FieldInput key={f.id} field={f} value={values[f.id]} formulary={suggestions} onChange={(v) => set(f.id, v)} name={`${s.id}.${f.id}`}
-                    flagged={isFlagged} />
+                  f.type === 'term' ? (
+                    <TermPicker key={f.id} kind={f.term_kind ?? ''} label={f.label} disabled={readOnly}
+                      chosen={Array.isArray(values[f.id]) ? (values[f.id] as string[]) : []} onChange={(v) => set(f.id, v)} />
+                  ) : (
+                    <FieldInput key={f.id} field={f} value={values[f.id]} formulary={suggestions} onChange={(v) => set(f.id, v)} name={`${s.id}.${f.id}`}
+                      flagged={isFlagged} />
+                  )
                 );
               })}
             </div>

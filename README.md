@@ -69,6 +69,7 @@ Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.t
 | `GET /api/practices/:orgId/branches` | The practice's branches, main branch first (everyone in the practice) |
 | `POST /api/practices/:orgId/branches` | Add a branch: `{"name"}` (admins only) |
 | `PATCH /api/practices/:orgId/branches/:branchId` | Rename, close or reopen: `{"name"?, "status"?}` (admins only; the main branch stays open) |
+| `GET /api/terminology/diagnosis?q=` or `?codes=` | Diagnosis codes from the shared vocabulary: up to 20 offered codes matching a name, synonym or code, or the names of given codes (anyone signed in) |
 | `GET /api/practices/:orgId/registrations` | Practitioner registrations with their status (`checked`, `not_checked`, `expired`): everyone's for admins, your own for anyone else |
 | `PUT /api/practices/:orgId/registrations/:userId` | Enter or renew a registration: `{"council", "registrationNumber", "validUntil"}` (admins, or practitioners for themselves). Changing any detail needs a new check |
 
@@ -160,6 +161,8 @@ Options are saved as codes, for example `{"code": "follow_up", "label_en": "Foll
 2. `make build` and commit the generated files, including `generated/versions/<version>/`.
 3. Bump `version` in the config for any change that affects saved records. Register the new schema with the generated `seed_schema_version.sql`. Old visits keep the version they were saved under.
 4. When a version is ready for real records, run `make release-form` and commit. A released version is frozen, and `make check` refuses any later config that removes or changes its sections, fields or option codes.
+
+Number fields may say `"whole": true` (whole numbers only, such as the 0 to 10 complaint score). A `term` field holds codes from the shared vocabulary (the `terminology` table) and must sit where the database checks them: today only `assessment.diagnosis_codes`, with `"term_kind": "diagnosis"` (migration 015).
 
 Version 2.0 is not released yet: its option lists and Marathi labels are drafts waiting for practitioner review.
 

@@ -609,6 +609,16 @@ insert into schema_versions(version, schema) values ('2.0', $schema_json${
       "string",
       "null"
      ]
+    },
+    "diagnosis_codes": {
+     "title": "Diagnosis codes",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+     },
+     "uniqueItems": true,
+     "maxItems": 10
     }
    },
    "additionalProperties": false

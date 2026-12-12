@@ -38,6 +38,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;
 const opts=f=>f.options.filter(o=>!o.retired),lab=o=>esc(o.label_en)+(o.label_mr?' · <span lang="mr">'+esc(o.label_mr)+"</span>":"");
 function ctl(f){const w=mk("div",{className:"f"});w.append(mk("span",{textContent:f.label+(f.required?" *":"")}));let i,get,t=f.type;
 if(t=="select"){i=mk("select",{innerHTML:'<option value="">-</option>'+opts(f).map(o=>'<option value="'+esc(o.code)+'">'+esc(o.label_en)+(o.label_mr?" · "+esc(o.label_mr):"")+"</option>").join("")});get=()=>i.value||null}
+else if(t=="term"){i=mk("input",{type:"text",placeholder:"Codes, separated by commas"});get=()=>[...new Set(i.value.split(",").map(x=>x.trim()).filter(Boolean))]}
 else if(t=="multi"){i=mk("div",{className:"chips"});opts(f).forEach(o=>i.append(mk("label",{innerHTML:'<input type="checkbox" value="'+esc(o.code)+'"> '+lab(o)})));get=()=>[...i.querySelectorAll("input:checked")].map(x=>x.value)}
 else if(t=="textarea"){i=mk("textarea");get=()=>i.value.trim()||null}
 else{i=mk("input",{type:t=="number"?"number":t=="date"?"date":"text"});if(f.min!=null)i.min=f.min;if(f.max!=null)i.max=f.max;if(t=="number")i.step=f.whole?"1":"any";if(f.id=="medicine")i.setAttribute("list","fm");get=()=>t=="number"?(i.value===""?null:+i.value):(i.value.trim()||null)}
@@ -47,7 +48,7 @@ const add=()=>{const r=mk("div",{className:"row"}),cs=f.cols.map(ctl);cs.forEach
 const b=mk("button",{type:"button",textContent:"Add "+f.label.toLowerCase().replace(/s$/,"")});b.onclick=add;d.append(b);add();
 return{el:d,add,get:()=>rs.map(q=>Object.fromEntries(f.cols.map((c,k)=>[c.id,q.cs[k].get()]))).filter(o=>Object.values(o).some(v=>v!=null&&!(Array.isArray(v)&&!v.length))),reset:()=>{box.innerHTML="";rs=[];add()}}}
 C.sections.forEach(s=>{const fs=mk("fieldset",{innerHTML:"<legend>"+s.title+"</legend>"});if(s.first_only)fs.dataset.first=1;const g=mk("div",{className:"g"});fs.append(g);
-S[s.id]=s.fields.map(f=>{const c=f.type=="rows"?rows(f):ctl(f);(["multi","textarea","rows"].includes(f.type)?fs:g).append(c.el);return[f,c]});$("#form").append(fs)});
+S[s.id]=s.fields.map(f=>{const c=f.type=="rows"?rows(f):ctl(f);(["multi","textarea","rows","term"].includes(f.type)?fs:g).append(c.el);return[f,c]});$("#form").append(fs)});
 $("#fm").innerHTML=C.formulary.map(m=>'<option value="'+m+'">').join("");
 const vt=S.visit.find(([f])=>f.id=="visit_type")[1];
 const tog=()=>document.querySelectorAll("[data-first]").forEach(e=>e.hidden=vt.get()=="follow_up");vt.i.onchange=tog;

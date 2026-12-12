@@ -1057,6 +1057,12 @@
      "id": "diagnosis",
      "label": "Diagnosis",
      "type": "textarea"
+    },
+    {
+     "id": "diagnosis_codes",
+     "label": "Diagnosis codes",
+     "type": "term",
+     "term_kind": "diagnosis"
     }
    ]
   },
