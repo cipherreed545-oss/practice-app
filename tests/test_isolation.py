@@ -137,7 +137,7 @@ def test_practice_ai_settings_cannot_be_changed_by_the_app():
 
 
 def test_shared_vocabulary_is_read_only():
-    assert count("a_pract", "terminology") == 1
+    assert count("a_pract", "terminology", "kind = 'medicine' and code = 'm1'") == 1
     must_fail("a_admin", "insert into terminology(kind,code,label_en) values ('medicine','x','x');", "permission denied")
 
 

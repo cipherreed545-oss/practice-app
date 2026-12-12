@@ -354,3 +354,16 @@ export interface MedicinesAdded {
 }
 
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';
+
+/** A code from the shared vocabulary, such as a diagnosis code (migration 015). */
+export interface Term {
+  code: string;
+  labelEn: string;
+  labelMr: string | null;
+  /** False once it is no longer offered; records that already have it keep it. */
+  active: boolean;
+}
+
+export interface TermList {
+  terms: Term[];
+}
