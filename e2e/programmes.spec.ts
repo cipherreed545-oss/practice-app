@@ -30,7 +30,7 @@ async function apiCall(page: Page, method: string, path: string, body?: unknown)
 }
 
 async function planFor(page: Page, code: string) {
-  await page.getByRole('link', { name: 'Panchakarma' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Panchakarma' }).click();
   const form = page.getByRole('form', { name: 'Plan a programme' });
   await form.getByLabel('Patient code').fill(code);
   await form.getByLabel('Template').selectOption({ label: `${TEMPLATE} (15 days)` });
@@ -95,7 +95,7 @@ test('a 15-day programme books without clashes, uses oil and package per session
     await page.getByRole('button', { name: 'Add patient' }).click();
     await expect(page.getByRole('heading', { name: `Patient ${code}` })).toBeVisible();
   }
-  await page.getByRole('link', { name: 'Panchakarma' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Panchakarma' }).click();
   await page.getByRole('link', { name: 'Programme templates' }).click();
   const tpl = page.getByRole('form', { name: 'Add a template' });
   await tpl.getByLabel('Name').fill(TEMPLATE);
@@ -132,7 +132,7 @@ test('a 15-day programme books without clashes, uses oil and package per session
 
   // The therapist cannot start it while no consent is recorded, on screen or through the API.
   await signInAs(page, `${THER_EMAIL} (invited)`);
-  await page.getByRole('link', { name: 'Panchakarma' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Panchakarma' }).click();
   const mine = page.getByRole('region', { name: "Today's sessions" });
   await expect(mine.getByRole('listitem').filter({ hasText: 'E2E70' })).toContainText('Consent not recorded');
   await expect(mine.getByRole('button', { name: 'Start Abhyanga for E2E70' })).toBeDisabled();
@@ -150,7 +150,7 @@ test('a 15-day programme books without clashes, uses oil and package per session
 
   // Now the therapist starts and finishes day 1: 50 ml of oil leaves stock, and the balance moves on.
   await signInAs(page, `${THER_EMAIL} (invited)`);
-  await page.getByRole('link', { name: 'Panchakarma' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Panchakarma' }).click();
   await mine.getByRole('button', { name: 'Start Abhyanga for E2E70' }).click();
   await expect(mine.getByRole('status')).toContainText('Started Abhyanga for E2E70.');
   await mine.getByRole('button', { name: 'Finish Abhyanga for E2E70' }).click();
