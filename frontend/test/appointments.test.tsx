@@ -110,10 +110,10 @@ describe('appointments calendar', () => {
   });
 
   it('shows a week for one room, and moves a booking', async () => {
-    const tomorrow = addDays(today, 1);
+    const sameWeek = today;   // always inside this week, even on a Sunday
     const calls = scheduleApi(['admin'], {
       [`GET ${api}/appointments`]: { body: { appointments: [
-        appt({ kind: 'therapy', staffId: THER, roomId: ROOM.id, startsAt: atIndia(tomorrow, '09:00'), endsAt: atIndia(tomorrow, '10:00') }),
+        appt({ kind: 'therapy', staffId: THER, roomId: ROOM.id, startsAt: atIndia(sameWeek, '09:00'), endsAt: atIndia(sameWeek, '10:00') }),
         appt({ id: 'other', patientCode: 'P002', patientName: 'Dummy Patient Two' }),
       ] } },
       [`PATCH ${api}/appointments/a8000000-0000-0000-0000-000000000001`]: { body: appt() },
@@ -134,7 +134,7 @@ describe('appointments calendar', () => {
     await userEvent.click(move.getByRole('button', { name: 'Save new time' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Moved P001 to');
     expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({
-      startsAt: atIndia(tomorrow, '14:00'), endsAt: new Date(atIndia(tomorrow, '15:00')).toISOString(),
+      startsAt: atIndia(sameWeek, '14:00'), endsAt: new Date(atIndia(sameWeek, '15:00')).toISOString(),
     });
   });
 
