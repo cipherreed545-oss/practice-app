@@ -78,3 +78,20 @@ export function findIdentifiers(identity: RecordedIdentity | null, visit: { data
   }
   return [...found];
 }
+
+/**
+ * The text with the patient's recorded name words replaced by [name] and their phone by [phone].
+ * Used on what an AI reading returns, before it is saved as a draft (rule 12). Same limits as above.
+ */
+export function redactIdentifiers(identity: RecordedIdentity | null, text: string): string {
+  if (!identity) return text;
+  let out = text.normalize('NFC');
+  for (const word of nameWords(identity.fullName ?? '')) {
+    out = out.replace(new RegExp(`(?<!${WORD_CHAR})${escape(word)}(?!${WORD_CHAR})`, 'giu'), '[name]');
+  }
+  const digits = (identity.phone ?? '').replace(/\D/g, '');
+  if (digits.length >= MIN_PHONE_DIGITS) {
+    out = out.replace(new RegExp(`(?<!\\d)${[...digits.slice(-10)].join('[\\s.\\-]*')}(?!\\d)`, 'g'), '[phone]');
+  }
+  return out === text.normalize('NFC') ? text : out;
+}

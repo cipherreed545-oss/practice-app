@@ -140,6 +140,8 @@ export interface Visit {
    * such as "complaints.notes" or "source_text". Always null for data entry operators.
    */
   possibleIdentifiers: string[] | null;
+  /** Set when the visit was made from an AI reading of scanned pages (step 5); dataOrigin then says ai_extracted. */
+  aiRunId?: string | null;
 }
 
 export type ReviewAction = 'verified' | 'reopened' | 'sent_back';
@@ -591,4 +593,47 @@ export interface Queue {
   day: string;
   branchId: string;
   appointments: Appointment[];
+}
+
+// ---- Reading scanned pages with AI (clinic suite step 5) -------------------------------------------
+
+/** Whether reading pages with AI can be used in this practice now, and if not, why not. */
+export interface ScanReadingStatus {
+  available: boolean;
+  /** Plain-English reason when not available. */
+  reason: string | null;
+  /** Most pages in one reading. */
+  maxPages: number;
+}
+
+export interface NewScanReading {
+  /** The pages of one visit, in order. Never an identity page or page 1. */
+  scanIds: string[];
+  visitDate: string;
+  visitType: VisitType;
+  schemaVersion: string;
+  branchId?: string;
+}
+
+/** One reading, as logged (ai_runs). */
+export interface AiRun {
+  id: string;
+  provider: string;
+  model: string;
+  status: 'succeeded' | 'failed';
+  scanIds: string[];
+  error: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  costUsd: number | null;
+  durationMs: number | null;
+  requestedBy: string | null;
+  requestedAt: string;
+}
+
+export interface ScanReadingResult {
+  /** The draft visit, filled in from the pages, for a practitioner to check field by field. */
+  visit: Visit;
+  run: AiRun;
+  warnings: string[];
 }

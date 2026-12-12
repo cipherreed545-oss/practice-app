@@ -300,3 +300,20 @@ def test_accuracy_per_field_folds_row_numbers_and_counts_the_latest_check_only()
     assert got.splitlines() == ["acc_test.*.score|1|1|0|0|2", "acc_test.agni|0|0|0|1|1"] or \
         got.splitlines() == ["acc_test.agni|0|0|0|1|1", "acc_test.items.*.score|1|1|0|0|2"]
     assert scalar("b_admin", "select count(*) from ai_field_accuracy;") == "0"
+
+
+# ---- the practice switch (migration 031) --------------------------------------------------------
+
+def test_only_the_owner_switches_reading_on_for_a_practice():
+    allowed = lambda org: _psql(f"select allow_frontier_api from organizations where id = '{org}';").stdout.strip()
+    try:
+        r = _psql(f"select set_practice_ai_reading('{ORG_B}', true);", user="migrator")
+        assert r.returncode == 0, r.stderr
+        assert allowed(ORG_B) == "t" and allowed(ORG_A) == "f"
+        assert _psql(f"select set_practice_ai_reading('{uuid.uuid4()}', true);", user="migrator", check=False).returncode != 0
+        must_fail("b_admin", f"select set_practice_ai_reading('{ORG_B}', false);", "permission denied")
+        must_fail("b_admin", f"update organizations set allow_frontier_api = false where id = '{ORG_B}';", "permission denied")
+        assert allowed(ORG_B) == "t"
+    finally:
+        _psql(f"select set_practice_ai_reading('{ORG_B}', false);", user="migrator")
+    assert allowed(ORG_B) == "f"
