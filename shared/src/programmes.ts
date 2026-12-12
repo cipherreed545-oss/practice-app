@@ -104,6 +104,8 @@ export interface ProgrammeSession {
   status: SessionStatus;
   cancelReason: string | null;
   doneAt: string | null;
+  /** Oil taken from pharmacy stock when the session started, per batch, less any taken back (migration 041). */
+  oilUsed: { batchId: string; batchNo: string; unit: string; used: number }[];
   /** The session's current appointment, if it has one (it may be cancelled or a no-show). */
   appointment: {
     id: string;

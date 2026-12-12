@@ -344,6 +344,7 @@ function SendForm({ orgId, batch: b, branches, onDone }: {
 const KIND_LABELS: Record<string, string> = {
   received: 'Received', adjusted: 'Adjusted', transfer_out: 'Sent to', transfer_in: 'Came from',
   dispensed: 'Dispensed', returned: 'Taken back from a patient',
+  session_use: 'Used in a therapy session', session_return: 'Taken back from a therapy session',
 };
 
 function History({ orgId, batch: b, branches }: { orgId: string; batch: StockBatch; branches: Branch[] }) {

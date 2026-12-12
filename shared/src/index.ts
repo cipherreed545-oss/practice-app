@@ -451,7 +451,8 @@ export interface StockAdjust {
   note?: string | null;
 }
 
-export type StockMovementKind = 'received' | 'adjusted' | 'transfer_out' | 'transfer_in' | 'dispensed' | 'returned';
+export type StockMovementKind = 'received' | 'adjusted' | 'transfer_out' | 'transfer_in' | 'dispensed' | 'returned'
+  | 'session_use' | 'session_return';
 
 export interface StockMovement {
   id: string;
@@ -464,6 +465,10 @@ export interface StockMovement {
   otherBranchId: string | null;
   /** For dispensing and returns: the visit whose prescription it was (migration 022). */
   visitId: string | null;
+  /** For oil used in a panchakarma session and taken back: the session (migration 041). */
+  programmeSessionId?: string | null;
+  /** For oil used in a session: how much of it can still be taken back into this batch. */
+  returnable?: number;
   createdBy: string | null;
   createdAt: string;
 }
