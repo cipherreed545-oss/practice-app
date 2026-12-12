@@ -20,6 +20,7 @@ export const KIND_LABELS: Record<AccessKind, string> = {
   access_log: 'Viewed the access log',
   schedule: 'Viewed appointments with names',
   queue: 'Viewed the queue with names',
+  prescriptions: 'Viewed prescriptions to dispense',
 };
 
 export function useAccessLog(orgId: string, filters: { userId?: string; patientId?: string }, limit = 100) {

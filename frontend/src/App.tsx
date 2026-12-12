@@ -15,6 +15,7 @@ import { MedicinesPage } from './pages/MedicinesPage.tsx';
 import { AccessLogPage } from './pages/AccessLogPage.tsx';
 import { BranchesPage } from './pages/BranchesPage.tsx';
 import { PharmacyPage } from './pages/PharmacyPage.tsx';
+import { DispensingPage } from './pages/DispensingPage.tsx';
 import { RegistrationPage } from './pages/RegistrationPage.tsx';
 import { AppointmentsPage } from './pages/AppointmentsPage.tsx';
 import { QueuePage } from './pages/QueuePage.tsx';
@@ -36,6 +37,8 @@ export function App() {
       <Route path="/practices/:orgId/people" element={<SignedIn><PeoplePage /></SignedIn>} />
       <Route path="/practices/:orgId/medicines" element={<SignedIn><MedicinesPage /></SignedIn>} />
       <Route path="/practices/:orgId/pharmacy" element={<SignedIn><PharmacyPage /></SignedIn>} />
+      <Route path="/practices/:orgId/dispensing" element={<SignedIn><DispensingPage /></SignedIn>} />
+      <Route path="/practices/:orgId/dispensing/:visitId" element={<SignedIn><DispensingPage /></SignedIn>} />
       <Route path="/practices/:orgId/branches" element={<SignedIn><BranchesPage /></SignedIn>} />
       <Route path="/practices/:orgId/appointments" element={<SignedIn><AppointmentsPage /></SignedIn>} />
       <Route path="/practices/:orgId/queue" element={<SignedIn><QueuePage /></SignedIn>} />
@@ -98,6 +101,7 @@ function Header() {
       {practice && can(practice.roles, 'seeSchedule') && <Link to={`/practices/${practice.id}/appointments`}>Appointments</Link>}
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
       {practice && can(practice.roles, 'stock') && <Link to={`/practices/${practice.id}/pharmacy`}>Pharmacy</Link>}
+      {practice && can(practice.roles, 'dispense') && <Link to={`/practices/${practice.id}/dispensing`}>Dispensing</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/people`}>People</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/branches`}>Branches</Link>}
       {practice && (can(practice.roles, 'verify') || can(practice.roles, 'admin')) && <Link to={`/practices/${practice.id}/registration`}>Registration</Link>}

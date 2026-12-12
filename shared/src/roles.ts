@@ -39,6 +39,7 @@ export type Ability =
   | 'startConsult'      // start a consultation from the queue (it opens a visit)
   | 'stock'             // see pharmacy stock, batches and their history
   | 'manageStock'       // receive and adjust stock, set reorder levels
+  | 'dispense'          // see verified prescriptions (rows and patient code only) and dispense them
   | 'admin';            // people, access log
 
 const ABILITIES: Record<Ability, readonly Role[]> = {
@@ -56,6 +57,7 @@ const ABILITIES: Record<Ability, readonly Role[]> = {
   startConsult: ['admin', 'practitioner', 'visiting_practitioner'],
   stock: ['admin', 'practitioner', 'visiting_practitioner', 'pharmacist'],
   manageStock: ['admin', 'pharmacist'],
+  dispense: ['admin', 'practitioner', 'visiting_practitioner', 'pharmacist'],
   admin: ['admin'],
 };
 
