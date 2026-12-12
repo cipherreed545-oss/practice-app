@@ -29,9 +29,13 @@ describe('AI settings', () => {
     expect(() => loadAiSettings({ AI_SCAN_READER: 'bedrock' }, 'production')).toThrow(/AI_BEDROCK_MODEL_ID must be set/);
     expect(() => loadAiSettings({ AI_SCAN_READER: 'bedrock', AI_BEDROCK_MODEL_ID: 'anthropic.claude-x', AI_BEDROCK_REGION: 'us-east-1' }, 'production'))
       .toThrow(/ap-south-1/);
-    for (const id of ['global.anthropic.claude-x', 'apac.anthropic.claude-x', 'us.anthropic.claude-x', 'eu.anthropic.claude-x']) {
-      expect(() => loadAiSettings({ AI_SCAN_READER: 'bedrock', AI_BEDROCK_MODEL_ID: id }, 'production')).toThrow(/cross-region/);
+    for (const id of ['global.anthropic.claude-x', 'apac.anthropic.claude-x', 'us.anthropic.claude-x', 'eu.anthropic.claude-x', 'us-gov.anthropic.claude-x']) {
+      expect(() => loadAiSettings({ AI_SCAN_READER: 'bedrock', AI_BEDROCK_MODEL_ID: id }, 'production')).toThrow(/never a profile that can leave India/);
     }
+    // The India profile stays between Mumbai and Hyderabad.
+    expect(loadAiSettings({ AI_SCAN_READER: 'bedrock', AI_BEDROCK_MODEL_ID: 'in.anthropic.claude-dummy-model-v1:0' }, 'production').modelId)
+      .toBe('in.anthropic.claude-dummy-model-v1:0');
+    expect(() => loadAiSettings({ AI_SCAN_READER: 'bedrock', AI_BEDROCK_MODEL_ID: 'in.meta.llama-x' }, 'production')).toThrow(/Anthropic Claude/);
     expect(() => loadAiSettings({ AI_SCAN_READER: 'bedrock', AI_BEDROCK_MODEL_ID: 'meta.llama-x' }, 'production')).toThrow(/Anthropic Claude/);
   });
 
