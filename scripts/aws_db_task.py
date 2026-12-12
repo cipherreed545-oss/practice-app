@@ -165,6 +165,18 @@ def check_registration(org_id: str, user_id: str, number: str, valid_until: str,
     print("check-registration: marked checked")
 
 
+def ai_reading(org_id: str, on_or_off: str) -> None:
+    if on_or_off not in ("on", "off"):
+        fail("ai-reading: say on or off")
+    env = connection(secret("MIGRATOR_SECRET"))
+    script = "\n".join([
+        f"\\set org_id {quote_literal(org_id)}",
+        f"select set_practice_ai_reading(:'org_id'::uuid, {'true' if on_or_off == 'on' else 'false'});",
+    ])
+    psql(env, script)
+    print(f"ai-reading: switched {on_or_off} for practice {org_id}")
+
+
 def check() -> None:
     env = connection(secret("APP_SECRET"))
     out = psql(env, "select current_user || ' ' || coalesce((select ssl::text from pg_stat_ssl where pid = pg_backend_pid()), 'unknown');")
@@ -187,10 +199,11 @@ def drill() -> None:
 
 def main(argv: list[str]) -> None:
     commands = {"setup": (setup, 0), "migrate": (migrate, 0), "create-practice": (create_practice, 4), "check": (check, 0),
-                "drill": (drill, 0), "registrations": (registrations, 0), "check-registration": (check_registration, 5)}
+                "drill": (drill, 0), "registrations": (registrations, 0), "check-registration": (check_registration, 5),
+                "ai-reading": (ai_reading, 2)}
     if not argv or argv[0] not in commands or len(argv) - 1 != commands[argv[0]][1]:
         fail("usage: aws_db_task.py setup | migrate | create-practice NAME ADMIN_ID ADMIN_EMAIL ADMIN_NAME | registrations"
-             " | check-registration ORG_ID USER_ID NUMBER VALID_UNTIL NOTE | check | drill")
+             " | check-registration ORG_ID USER_ID NUMBER VALID_UNTIL NOTE | ai-reading ORG_ID on|off | check | drill")
     func, _ = commands[argv[0]]
     func(*argv[1:])
 
