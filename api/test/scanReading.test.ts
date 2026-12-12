@@ -202,7 +202,7 @@ describe('the draft visit', () => {
     const { visit } = (await as('a_entry').post(readings(A, patient), body([p4]))).json();
     const res = await as('a_pract').post(`/api/practices/${A}/visits/${visit.id}/verify`, { version: visit.version });
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toMatch(/Check every field/);
+    expect(res.json().error).toMatch(/Tick every field filled in by AI/);
   });
 });
 
