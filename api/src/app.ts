@@ -21,6 +21,7 @@ import { terminologyRoutes } from './routes/terminology.ts';
 import { formularyRoutes } from './routes/formulary.ts';
 import { identityRoutes } from './routes/identity.ts';
 import { accessLogRoutes } from './routes/accessLog.ts';
+import { appointmentRoutes } from './routes/appointments.ts';
 
 export interface AppDeps {
   config: Config;
@@ -67,6 +68,11 @@ export const loggerOptions: FastifyLoggerOptions = {
       message: err.message,
     }),
   },
+};
+
+const OVERLAPS: Record<string, string> = {
+  appointments_no_double_staff: 'This person already has an appointment at that time.',
+  appointments_no_double_room: 'This room is already booked at that time.',
 };
 
 export function buildApp(deps: AppDeps): FastifyInstance {
@@ -118,6 +124,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       // are fixed, plain-English sentences written in the migrations, with no record data in them.
       return reply.code(400).send({ error: err.message });
     }
+    if ((err as { code?: unknown }).code === '23P01') {
+      // An exclusion constraint: two appointments at the same time for one person or one room (migration 016).
+      const constraint = (err as { constraint?: unknown }).constraint;
+      return reply.code(409).send({ error: OVERLAPS[String(constraint)] ?? 'That time overlaps another booking.' });
+    }
     if ((err as { code?: unknown }).code === '23505') {
       return reply.code(409).send({ error: 'This already exists.' });
     }
@@ -159,5 +170,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(formularyRoutes);
   app.register(identityRoutes);
   app.register(accessLogRoutes);
+  app.register(appointmentRoutes);
   return app;
 }
