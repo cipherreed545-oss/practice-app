@@ -12,7 +12,7 @@ export const B = DEV_PRACTICES.B;
 export const meA: MeResponse = {
   userId: 'a1000000-0000-0000-0000-000000000003',
   email: 'a.entry@example.test',
-  practices: [{ id: A, name: 'Practice A (dummy)', role: 'data_entry' }],
+  practices: [{ id: A, name: 'Practice A (dummy)', roles: ['data_entry'] }],
 };
 
 /** Dummy staff names, returned for any practice's /staff unless a test says otherwise. */

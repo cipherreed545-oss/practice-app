@@ -25,7 +25,7 @@ const remove = (org: string, userId: string) => post(org, `/members/${userId}/re
 
 async function invite(org: string, email?: string) {
   n += 1;
-  const res = await post(org, '/members', { email: email ?? `f17.${n}.${Date.now()}@example.test`, displayName: `F17 person ${n} (dummy)`, role: 'data_entry' });
+  const res = await post(org, '/members', { email: email ?? `f17.${n}.${Date.now()}@example.test`, displayName: `F17 person ${n} (dummy)`, roles: ['data_entry'] });
   expect(res.statusCode, res.body).toBe(201);
   return res.json() as { userId: string; email: string };
 }
@@ -35,7 +35,7 @@ beforeAll(async () => {
   execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', TEST_DB, '-c',
     `insert into organizations(id, name) values ('${X}', 'Practice X (dummy, sign-in tests)') on conflict do nothing;
      insert into users(id, email) values ('${X_ADMIN}', 'x.admin@example.test') on conflict do nothing;
-     insert into memberships(user_id, org_id, role) values ('${X_ADMIN}', '${X}', 'admin') on conflict do nothing;`]);
+     insert into memberships(user_id, org_id, roles) values ('${X_ADMIN}', '${X}', '{admin}') on conflict do nothing;`]);
   t = await devApp({
     idp: {
       disableUser: async (id) => {
@@ -90,7 +90,7 @@ describe('sign-in accounts when people are removed', () => {
     const m = await invite(B);
     await remove(B, m.userId);
     calls.length = 0;
-    const back = await post(B, '/members', { email: m.email, displayName: 'F17 returner (dummy)', role: 'practitioner' });
+    const back = await post(B, '/members', { email: m.email, displayName: 'F17 returner (dummy)', roles: ['practitioner'] });
     expect(back.statusCode, back.body).toBe(201);
     expect(calls).toEqual([`enable ${m.userId}`]);
   });
@@ -99,12 +99,12 @@ describe('sign-in accounts when people are removed', () => {
     const m = await invite(B);
     await remove(B, m.userId);
     failNextEnable = true;
-    const first = await post(B, '/members', { email: m.email, displayName: 'F17 retry (dummy)', role: 'data_entry' });
+    const first = await post(B, '/members', { email: m.email, displayName: 'F17 retry (dummy)', roles: ['data_entry'] });
     expect(first.statusCode).toBe(502);
     expect(first.json().error).toBe('Their sign-in account could not be turned on, so they were not added. Try again.');
     const list = (await t.app.inject({ method: 'GET', url: `/api/practices/${B}/members`, headers: bearer(admins[B]!) })).json().members;
     expect(list.find((x: { userId: string }) => x.userId === m.userId).status).toBe('removed');
-    const again = await post(B, '/members', { email: m.email, displayName: 'F17 retry (dummy)', role: 'data_entry' });
+    const again = await post(B, '/members', { email: m.email, displayName: 'F17 retry (dummy)', roles: ['data_entry'] });
     expect(again.statusCode, again.body).toBe(201);
     expect(again.json().status).toBe('active');
   });
@@ -122,7 +122,7 @@ describe('the local stand-in for Cognito', () => {
     try {
       const adminToken = await local.login('b_admin');
       const res = await local.app.inject({ method: 'POST', url: `/api/practices/${B}/members`, headers: bearer(adminToken),
-        payload: { email: `f17.local.${Date.now()}@example.test`, displayName: 'F17 local (dummy)', role: 'data_entry' } });
+        payload: { email: `f17.local.${Date.now()}@example.test`, displayName: 'F17 local (dummy)', roles: ['data_entry'] } });
       const id = res.json().userId as string;
       const listed = async () => (await local.app.inject({ method: 'GET', url: '/api/dev/accounts' })).json().accounts.map((a: { id: string }) => a.id);
       expect(await listed()).toContain(id);

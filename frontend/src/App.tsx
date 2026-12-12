@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { signOut } from './auth.ts';
-import { ROLE_LABELS, useMe, useToken, useWaitingCount } from './session.ts';
+import { can, roleList } from '@practice/shared';
+import { useMe, useToken, useWaitingCount } from './session.ts';
 import { ChoosePracticePage } from './pages/ChoosePracticePage.tsx';
 import { PatientPage } from './pages/PatientPage.tsx';
 import { PatientsPage } from './pages/PatientsPage.tsx';
@@ -65,7 +66,7 @@ function Header() {
   const navigate = useNavigate();
   const practice = me.data?.practices.find((p) => p.id === orgId);
   const manyPractices = (me.data?.practices.length ?? 0) > 1;
-  const waiting = useWaitingCount(practice?.id, practice?.role);
+  const waiting = useWaitingCount(practice?.id, practice?.roles);
 
   return (
     <header className="top">
@@ -74,7 +75,7 @@ function Header() {
       </Link>
       {practice && (
         <span>
-          {practice.name} · {ROLE_LABELS[practice.role]}
+          {practice.name} · {roleList(practice.roles)}
           {manyPractices && <> · <Link to="/">Change practice</Link></>}
         </span>
       )}
@@ -82,8 +83,8 @@ function Header() {
         <Link to={`/practices/${practice.id}/review`}>Review queue ({waiting.data})</Link>
       )}
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
-      {practice?.role === 'admin' && <Link to={`/practices/${practice.id}/people`}>People</Link>}
-      {practice?.role === 'admin' && <Link to={`/practices/${practice.id}/access-log`}>Access log</Link>}
+      {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/people`}>People</Link>}
+      {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/access-log`}>Access log</Link>}
       <span className="spacer" />
       {me.data?.email && <span className="muted">{me.data.email}</span>}
       <button

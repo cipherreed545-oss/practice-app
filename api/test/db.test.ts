@@ -58,7 +58,7 @@ describe('app.user_id', () => {
     );
     for (const { p, body } of results) {
       expect(body.userId).toBe(p.id);
-      expect(body.practices).toEqual([expect.objectContaining({ id: p.practice, role: p.role })]);
+      expect(body.practices).toEqual([expect.objectContaining({ id: p.practice, roles: p.roles })]);
     }
     expect(await settingOnPooledConnection()).toBe('');
   });

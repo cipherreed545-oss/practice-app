@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { EntryMode, NewVisit, PatientDetail, PracticeMembership, SavedVisit, Visit, VisitData, VisitEdit, VisitType, Timeline } from '@practice/shared';
+import { can, type EntryMode, type NewVisit, type PatientDetail, type PracticeMembership, type SavedVisit, type Visit, type VisitData, type VisitEdit, type VisitType, type Timeline } from '@practice/shared';
 import { ApiError, api } from '../api.ts';
 import { CURRENT_VERSION, configFor, copyableData, dataToSave, placeLabel, type FormConfig } from '../formConfig.ts';
 import { useNames } from '../session.ts';
@@ -120,15 +120,15 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const [confirmVerify, setConfirmVerify] = useState<null | 'verify' | 'save'>(null);
 
   const historical = mode === 'historical';
-  const isPractitioner = practice.role === 'practitioner';
+  const isPractitioner = can(practice.roles, 'verify');
   const verified = existing?.status === 'verified';
-  const readOnly = verified && practice.role === 'data_entry';
+  const readOnly = verified && !can(practice.roles, 'editVerified');
   const fromReview = params.get('from') === 'review';
   const backUrl = fromReview ? `/practices/${orgId}/review` : `/practices/${orgId}/patients/${patient.id}`;
   const snapshot = (d: typeof initial) =>
     JSON.stringify([d.visitDate, d.visitType, dataToSave(config, d.data, d.visitType), d.sourceText.trim(), d.sourcePageRef.trim(), [...d.scanIds].sort()]);
   const dirty = snapshot({ visitDate, visitType, data, sourceText, sourcePageRef, scanIds }) !== snapshot(initial);
-  const canSeeIdentity = practice.role !== 'data_entry';
+  const canSeeIdentity = can(practice.roles, 'identity');
   // Practitioners and admins only; the API always sends null to data entry.
   const flagged = existing?.possibleIdentifiers ?? [];
   const flaggedWords = flagged.map((p) => placeLabel(config, p)).join('; ');

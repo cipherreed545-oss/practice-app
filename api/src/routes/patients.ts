@@ -3,8 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ConsentRecord, PatientDetail, PatientList, PatientSummary } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
-import { inPractice, logAccess, type PracticeContext } from '../practice.ts';
-import { IDENTITY_ROLES } from './identity.ts';
+import { allowed, inPractice, logAccess, requireAbility, type PracticeContext } from '../practice.ts';
 import { consentRecord, patientParams, patientSummary, practiceParams } from './schemas.ts';
 
 // A code is letters and digits (with - _ /) and must contain at least one digit, so that a name
@@ -31,7 +30,7 @@ export const CURRENT_CONSENTS_SQL = `
  * always look false. Show it only to people who can see identity details.
  */
 function forRole<T extends { hasIdentity: boolean | null }>(ctx: PracticeContext, rows: T[]): T[] {
-  return (IDENTITY_ROLES as readonly string[]).includes(ctx.role) ? rows : rows.map((r) => ({ ...r, hasIdentity: null }));
+  return allowed(ctx, 'identity') ? rows : rows.map((r) => ({ ...r, hasIdentity: null }));
 }
 
 export function normaliseCode(raw: string): string {
@@ -101,7 +100,9 @@ export async function patientRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const code = normaliseCode(request.body.code);
       if (!PATIENT_CODE.test(code)) throw new HttpError(400, CODE_HELP);
-      const patient = await inPractice(request, request.params.orgId, async ({ tx, orgId }) => {
+      const patient = await inPractice(request, request.params.orgId, async (ctx) => {
+        requireAbility(ctx, 'addPatients', 'Your role cannot add patients.');
+        const { tx, orgId } = ctx;
         try {
           const r = await tx.query<PatientSummary>(
             `insert into patients(org_id, code) values ($1, $2)

@@ -4,7 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { QueueEntry, ReviewQueue, StaffList, Visit } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, logAccess, requireRole, type PracticeContext } from '../practice.ts';
+import { inPractice, logAccess, requireAbility, type PracticeContext } from '../practice.ts';
 import { practiceParams, uuid } from './schemas.ts';
 import { LATEST_REVIEWS_SQL, loadVisit, sentBackFrom, sentBackSchema, visitResponse, type LatestReview } from './visits.ts';
 
@@ -59,7 +59,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<ReviewQueue> => {
-        requireRole(ctx, ['practitioner', 'admin'], 'The review queue is for practitioners and admins.');
+        requireAbility(ctx, 'reviewQueue', 'The review queue is for practitioners and admins.');
         const offset = request.query.offset ?? 0;
         const limit = request.query.limit ?? 100;
         const total = await ctx.tx.query<{ n: number }>("select count(*)::int as n from visits where org_id = $1 and status = 'draft'", [ctx.orgId]);
@@ -91,7 +91,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
         const visit = await currentVisit(ctx, request.params.visitId, request.body.version);
-        requireRole(ctx, ['practitioner'], 'Only a practitioner can verify a visit.');
+        requireAbility(ctx, 'verify', 'Only a practitioner can verify a visit.');
         if (visit.status === 'verified') throw new HttpError(409, 'This visit is already verified.');
         const r = await ctx.tx.query(
           "update visits set status = 'verified' where id = $1 and org_id = $2 and status = 'draft' and updated_at = $3::timestamptz",
@@ -117,7 +117,7 @@ export async function reviewRoutes(app: FastifyInstance) {
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
         const visit = await currentVisit(ctx, request.params.visitId, request.body.version);
-        requireRole(ctx, ['practitioner'], 'Only a practitioner can send a visit back.');
+        requireAbility(ctx, 'verify', 'Only a practitioner can send a visit back.');
         if (visit.status !== 'draft') throw new HttpError(409, 'Only a draft visit can be sent back.');
         const note = request.body.note.trim();
         if (!note) throw new HttpError(400, 'Write a note saying what needs checking.');

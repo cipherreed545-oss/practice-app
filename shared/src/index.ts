@@ -1,10 +1,13 @@
 // Types and constants shared by the API and the web app.
-export type Role = 'admin' | 'practitioner' | 'data_entry';
+import type { Role } from './roles.ts';
+
+export * from './roles.ts';
 
 export interface PracticeMembership {
   id: string;
   name: string;
-  role: Role;
+  /** Every role the person holds in this practice (at least one). */
+  roles: Role[];
 }
 
 export interface MeResponse {
@@ -239,7 +242,7 @@ export interface Member {
   userId: string;
   displayName: string | null;
   email: string | null;
-  role: Role;
+  roles: Role[];
   status: 'active' | 'removed';
   updatedAt: string;
 }
@@ -251,7 +254,7 @@ export interface MemberList {
 export interface NewMember {
   email: string;
   displayName: string;
-  role: Role;
+  roles: Role[];
 }
 
 /** Development only: everyone who can use the "Choose a dummy user" sign-in. */

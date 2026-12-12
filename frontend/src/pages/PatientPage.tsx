@@ -1,6 +1,6 @@
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { PatientDetail, Timeline } from '@practice/shared';
+import { can, type PatientDetail, type Timeline } from '@practice/shared';
 import { api } from '../api.ts';
 import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
@@ -48,6 +48,7 @@ export function PatientPage() {
 
   const p = patient.data;
   const base = `/practices/${practice.id}/patients/${p.id}`;
+  const clinical = can(practice.roles, 'clinical');
   return (
     <main>
       <p><Link to={`/practices/${practice.id}/patients`}>← Patients</Link></p>
@@ -58,20 +59,26 @@ export function PatientPage() {
 
       <Notice state={location.state} />
 
-      <p className="actions">
-        <Link className="button primary" to={`${base}/visits/new?mode=historical`}>Add old visit from paper</Link>{' '}
-        <Link className="button" to={`${base}/visits/new?mode=new`}>Add new visit</Link>
-      </p>
+      {clinical ? (
+        <>
+          <p className="actions">
+            <Link className="button primary" to={`${base}/visits/new?mode=historical`}>Add old visit from paper</Link>{' '}
+            <Link className="button" to={`${base}/visits/new?mode=new`}>Add new visit</Link>
+          </p>
 
-      <TimelineList orgId={practice.id} patientId={p.id} />
+          <TimelineList orgId={practice.id} patientId={p.id} />
 
-      <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={practice.role !== 'data_entry'} />
+          <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={can(practice.roles, 'identity')} />
+        </>
+      ) : (
+        <p className="muted">Visits and scanned pages are shown to practitioners, admins and data entry only.</p>
+      )}
 
-      <IdentitySection orgId={practice.id} patientId={p.id} canSee={practice.role !== 'data_entry'} />
+      <IdentitySection orgId={practice.id} patientId={p.id} canSee={can(practice.roles, 'identity')} />
 
-      <ConsentSection orgId={practice.id} patientId={p.id} canRecord={practice.role !== 'data_entry'} />
+      {clinical && <ConsentSection orgId={practice.id} patientId={p.id} canRecord={can(practice.roles, 'consent')} />}
 
-      {practice.role === 'admin' && <PatientViews orgId={practice.id} patientId={p.id} />}
+      {can(practice.roles, 'admin') && <PatientViews orgId={practice.id} patientId={p.id} />}
     </main>
   );
 }

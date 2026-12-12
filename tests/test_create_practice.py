@@ -31,12 +31,12 @@ def test_the_owner_creates_a_practice_whose_first_admin_can_manage_it():
     r, admin = create()
     assert r.ok, r.err
     org = r.out
-    assert as_id(admin, f"select my_role('{org}');").out == "admin"
+    assert as_id(admin, f"select array_to_string(my_roles('{org}'), ',');").out == "admin"
     assert as_id(admin, "select name from organizations;").out == "Practice D (dummy)"
     assert as_id(admin, f"select display_name from practice_staff where org_id = '{org}';").out == "First admin (dummy)"
     # The new admin can then invite people in the app.
     new = str(uuid.uuid4())
-    invited = as_id(admin, f"select invite_member('{org}','{new}','{new[:8]}@example.test','Invited (dummy)','practitioner');")
+    invited = as_id(admin, f"select invite_member('{org}','{new}','{new[:8]}@example.test','Invited (dummy)','{{practitioner}}');")
     assert invited.ok, invited.err
     # Recorded in the practice's audit log, which its admin can read (the owner cannot).
     assert as_id(admin, f"select action from audit_log where row_id = '{org}' and table_name = 'organizations';").out == "CREATE_PRACTICE"

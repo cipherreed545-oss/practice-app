@@ -112,3 +112,5 @@ pre.source { white-space: pre-wrap; font: inherit; margin: 0; }
 /* A box whose saved text may contain the patient's name or phone number (practitioners and admins only). */
 .flagged textarea, .flagged input, .flagged.rows { outline: 2px solid var(--warn); outline-offset: 1px; }
 .flag-note { color: var(--warn); font-weight: normal; }
+fieldset.roles { border: 1px solid var(--line); padding: 0.5rem 0.75rem; }
+fieldset.roles label.check { display: block; font-weight: normal; }

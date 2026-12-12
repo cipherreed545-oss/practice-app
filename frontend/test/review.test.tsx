@@ -7,8 +7,8 @@ import { A, fakeApi, meA, renderAt, signedIn } from './helpers.tsx';
 
 const PRACT = 'a1000000-0000-0000-0000-000000000002';
 const ENTRY = 'a1000000-0000-0000-0000-000000000003';
-const mePract: MeResponse = { userId: PRACT, email: 'a.practitioner@example.test', practices: [{ id: A, name: 'Practice A (dummy)', role: 'practitioner' }] };
-const meAdmin: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000001', email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', role: 'admin' }] };
+const mePract: MeResponse = { userId: PRACT, email: 'a.practitioner@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['practitioner'] }] };
+const meAdmin: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000001', email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'] }] };
 const VID = 'a3000000-0000-0000-0000-000000000001';
 const PID = 'a2000000-0000-0000-0000-000000000001';
 const visitApi = `/api/practices/${A}/visits/${VID}`;

@@ -2,7 +2,7 @@
 // so a patient's history is checked in order.
 import { Link, useLocation } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { QueueEntry, ReviewQueue } from '@practice/shared';
+import { can, type QueueEntry, type ReviewQueue } from '@practice/shared';
 import { api } from '../api.ts';
 import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
@@ -12,7 +12,7 @@ export function ReviewQueuePage() {
   const { practice, loading } = useCurrentPractice();
   if (loading) return <p>Loading…</p>;
   if (!practice) return <NotFound />;
-  if (practice.role === 'data_entry') {
+  if (!can(practice.roles, 'reviewQueue')) {
     return (
       <main className="narrow">
         <h1>Review queue</h1>
@@ -20,7 +20,7 @@ export function ReviewQueuePage() {
       </main>
     );
   }
-  return <Queue orgId={practice.id} canVerify={practice.role === 'practitioner'} />;
+  return <Queue orgId={practice.id} canVerify={can(practice.roles, 'verify')} />;
 }
 
 function Queue({ orgId, canVerify }: { orgId: string; canVerify: boolean }) {

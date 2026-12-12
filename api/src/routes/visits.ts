@@ -11,10 +11,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { NewVisit, SavedVisit, SentBack, Timeline, TimelineEntry, Visit, VisitData, VisitEdit, VisitReview, VisitType } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
-import { inPractice, logAccess, type PracticeContext } from '../practice.ts';
+import { allowed, inPractice, logAccess, requireAbility, type PracticeContext } from '../practice.ts';
+
+const CLINICAL_ONLY = 'Visits and scans are shown to practitioners, admins and data entry only.';
 import { checkVisitData } from '../visitSchema.ts';
 import { findIdentifiers, type RecordedIdentity } from '../identifierCheck.ts';
-import { IDENTITY_ROLES } from './identity.ts';
 import { patientParams, uuid } from './schemas.ts';
 
 const EARLIEST_DATE = '1900-01-01';
@@ -170,7 +171,7 @@ const REVIEW_COLUMNS = `action, note, by_user as "byUser", at`;
  *  appears (security review F3). Null for data entry, decided by role alone, so that nothing in the reply
  *  depends on a name they may not read. The name and phone never leave the API. */
 async function possibleIdentifiers(ctx: PracticeContext, visit: Omit<Visit, 'reviews' | 'possibleIdentifiers'>): Promise<string[] | null> {
-  if (!(IDENTITY_ROLES as readonly string[]).includes(ctx.role)) return null;
+  if (!allowed(ctx, 'identity')) return null;
   const r = await ctx.tx.query<RecordedIdentity>(
     'select full_name as "fullName", phone from patient_identity where patient_id = $1 and org_id = $2', [visit.patientId, ctx.orgId]);
   return findIdentifiers(r.rows[0] ?? null, visit);
@@ -240,6 +241,7 @@ export async function visitRoutes(app: FastifyInstance) {
       const body = request.body;
       checkDate(body.visitDate);
       const saved = await inPractice(request, request.params.orgId, async (ctx): Promise<SavedVisit> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const patientId = request.params.patientId;
         const code = await patientCode(ctx, patientId);
         const data = withVisitFields(body.data, {
@@ -271,6 +273,7 @@ export async function visitRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const visit = await loadVisit(ctx, request.params.visitId);
         await logAccess(ctx, 'visit', { patientId: visit.patientId, objectId: visit.id });
         return visit;
@@ -297,12 +300,13 @@ export async function visitRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<SavedVisit> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const body = request.body;
         const current = await loadVisit(ctx, request.params.visitId);
-        if (current.status === 'verified' && ctx.role === 'data_entry') {
+        if (current.status === 'verified' && !allowed(ctx, 'editVerified')) {
           throw new HttpError(403, 'This visit has been verified. Only a practitioner or admin can change it.');
         }
-        if (body.verify && ctx.role !== 'practitioner') throw new HttpError(403, 'Only a practitioner can verify a visit.');
+        if (body.verify && !allowed(ctx, 'verify')) throw new HttpError(403, 'Only a practitioner can verify a visit.');
         if (body.version !== current.version) {
           throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
         }
@@ -344,6 +348,7 @@ export async function visitRoutes(app: FastifyInstance) {
     { schema: { params: patientParams, response: { 200: timelineResponse } } },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<Timeline> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const patientId = request.params.patientId;
         const code = await patientCode(ctx, patientId);
         await logAccess(ctx, 'timeline', { patientId });

@@ -32,7 +32,7 @@ describe('signing in', () => {
 
   it('lets someone in two practices choose', async () => {
     signedIn();
-    fakeApi({ 'GET /api/me': { body: { ...meA, practices: [...meA.practices, { id: B, name: 'Practice B (dummy)', role: 'admin' }] } } });
+    fakeApi({ 'GET /api/me': { body: { ...meA, practices: [...meA.practices, { id: B, name: 'Practice B (dummy)', roles: ['admin'] }] } } });
     renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Choose a practice' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Practice B \(dummy\) \(Admin\)/ })).toHaveAttribute('href', `/practices/${B}/patients`);

@@ -24,9 +24,9 @@ const members = (org: string) => `/api/practices/${org}/members`;
 async function invite(role = 'data_entry', name = 'Invited (dummy)') {
   n += 1;
   const email = `invited${n}.${Date.now()}@example.test`;
-  const res = await asKey('b_admin').post(members(B), { email, displayName: name, role });
+  const res = await asKey('b_admin').post(members(B), { email, displayName: name, roles: [role] });
   expect(res.statusCode, res.body).toBe(201);
-  return res.json() as { userId: string; email: string; role: string; status: string };
+  return res.json() as { userId: string; email: string; roles: string[]; status: string };
 }
 
 beforeAll(async () => {
@@ -38,11 +38,11 @@ afterAll(() => t.close());
 describe('inviting', () => {
   it('creates the sign-in account and the membership; the new person can then sign in and work', async () => {
     const m = await invite('practitioner', 'Dr Invited (dummy)');
-    expect(m).toMatchObject({ displayName: 'Dr Invited (dummy)', role: 'practitioner', status: 'active' });
+    expect(m).toMatchObject({ displayName: 'Dr Invited (dummy)', roles: ['practitioner'], status: 'active' });
     const accounts = (await t.app.inject({ method: 'GET', url: '/api/dev/accounts' })).json().accounts;
     expect(accounts).toContainEqual({ id: m.userId, label: `${m.email} (invited)` });
     const token = await t.loginAs(m.userId);
-    expect((await as(token).get('/api/me')).json().practices).toEqual([{ id: B, name: 'Practice B (dummy)', role: 'practitioner' }]);
+    expect((await as(token).get('/api/me')).json().practices).toEqual([{ id: B, name: 'Practice B (dummy)', roles: ['practitioner'] }]);
     expect((await as(token).get(`/api/practices/${B}/patients`)).statusCode).toBe(200);
     expect((await as(token).get(`/api/practices/${B}/staff`)).json().staff).toContainEqual({ userId: m.userId, displayName: 'Dr Invited (dummy)' });
   });
@@ -50,20 +50,20 @@ describe('inviting', () => {
   it('lists the practice people with emails, for admins', async () => {
     const res = await asKey('b_admin').get(members(B));
     expect(res.statusCode).toBe(200);
-    expect(res.json().members).toContainEqual(expect.objectContaining({ userId: user('b_pract'), email: 'b.practitioner@example.test', role: 'practitioner', status: 'active' }));
+    expect(res.json().members).toContainEqual(expect.objectContaining({ userId: user('b_pract'), email: 'b.practitioner@example.test', roles: ['practitioner'], status: 'active' }));
     expect(res.body).not.toContain('a.admin@example.test');
   });
 
   it.each([['b_pract'], ['b_entry']])('refuses %s', async (key) => {
     expect((await asKey(key).get(members(B))).statusCode).toBe(403);
-    const res = await asKey(key).post(members(B), { email: 'x@example.test', displayName: 'X', role: 'admin' });
+    const res = await asKey(key).post(members(B), { email: 'x@example.test', displayName: 'X', roles: ['admin'] });
     expect(res.statusCode).toBe(403);
     expect(res.json().error).toBe('Only admins can manage the people of a practice.');
   });
 
   it('checks the details before creating any account', async () => {
-    for (const body of [{ email: 'not-an-email', displayName: 'X', role: 'admin' }, { email: 'ok@example.test', displayName: '   ', role: 'admin' },
-      { email: 'ok@example.test', displayName: 'X', role: 'owner' }, { email: 'ok@example.test', displayName: 'X', role: 'admin', orgId: A }]) {
+    for (const body of [{ email: 'not-an-email', displayName: 'X', roles: ['admin'] }, { email: 'ok@example.test', displayName: '   ', roles: ['admin'] },
+      { email: 'ok@example.test', displayName: 'X', roles: ['owner'] }, { email: 'ok@example.test', displayName: 'X', roles: ['admin'], orgId: A }]) {
       expect((await asKey('b_admin').post(members(B), body)).statusCode, JSON.stringify(body)).toBe(400);
     }
     const accounts = (await t.app.inject({ method: 'GET', url: '/api/dev/accounts' })).json().accounts;
@@ -72,7 +72,7 @@ describe('inviting', () => {
 
   it('refuses someone already in the practice', async () => {
     const m = await invite();
-    const again = await asKey('b_admin').post(members(B), { email: m.email, displayName: 'Again', role: 'admin' });
+    const again = await asKey('b_admin').post(members(B), { email: m.email, displayName: 'Again', roles: ['admin'] });
     expect(again.statusCode).toBe(400);
     expect(again.json().error).toMatch(/already in the practice/);
   });
@@ -81,13 +81,13 @@ describe('inviting', () => {
 describe('roles and removing', () => {
   it('changes a role and a display name', async () => {
     const m = await invite('data_entry');
-    const res = await asKey('b_admin').patch(`${members(B)}/${m.userId}`, { role: 'practitioner', displayName: 'Renamed (dummy)' });
+    const res = await asKey('b_admin').patch(`${members(B)}/${m.userId}`, { roles: ['practitioner'], displayName: 'Renamed (dummy)' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ role: 'practitioner', displayName: 'Renamed (dummy)' });
+    expect(res.json()).toMatchObject({ roles: ['practitioner'], displayName: 'Renamed (dummy)' });
   });
 
   it('keeps at least one admin', async () => {
-    for (const res of [await asKey('b_admin').patch(`${members(B)}/${user('b_admin')}`, { role: 'practitioner' }),
+    for (const res of [await asKey('b_admin').patch(`${members(B)}/${user('b_admin')}`, { roles: ['practitioner'] }),
       await asKey('b_admin').post(`${members(B)}/${user('b_admin')}/remove`)]) {
       expect(res.statusCode).toBe(400);
       expect(res.json().error).toBe('A practice must keep at least one admin');
@@ -110,9 +110,9 @@ describe('roles and removing', () => {
   it('can invite a removed person back', async () => {
     const m = await invite('data_entry');
     await asKey('b_admin').post(`${members(B)}/${m.userId}/remove`);
-    const back = await asKey('b_admin').post(members(B), { email: m.email, displayName: 'Returner (dummy)', role: 'practitioner' });
+    const back = await asKey('b_admin').post(members(B), { email: m.email, displayName: 'Returner (dummy)', roles: ['practitioner'] });
     expect(back.statusCode).toBe(201);
-    expect(back.json()).toMatchObject({ userId: m.userId, status: 'active', role: 'practitioner' });
+    expect(back.json()).toMatchObject({ userId: m.userId, status: 'active', roles: ['practitioner'] });
   });
 
   it('has no delete route', async () => {
@@ -127,17 +127,17 @@ describe("practice A's admin cannot manage practice B", () => {
     const target = user('b_pract');
     const results = [
       await asKey('a_admin').get(members(B)),
-      await asKey('a_admin').post(members(B), { email: 'sneak@example.test', displayName: 'Sneak', role: 'admin' }),
-      await asKey('a_admin').patch(`${members(B)}/${target}`, { role: 'admin' }),
+      await asKey('a_admin').post(members(B), { email: 'sneak@example.test', displayName: 'Sneak', roles: ['admin'] }),
+      await asKey('a_admin').patch(`${members(B)}/${target}`, { roles: ['admin'] }),
       await asKey('a_admin').post(`${members(B)}/${target}/remove`),
     ];
     for (const res of results) expect(res.statusCode).toBe(404);
     const after = (await asKey('b_admin').get(members(B))).json().members.find((m: { userId: string }) => m.userId === target);
-    expect(after).toMatchObject({ role: 'practitioner', status: 'active' });
+    expect(after).toMatchObject({ roles: ['practitioner'], status: 'active' });
   });
 
   it("cannot reach B's people through A's address either", async () => {
-    const res = await asKey('a_admin').patch(`${members(A)}/${user('b_pract')}`, { role: 'admin' });
+    const res = await asKey('a_admin').patch(`${members(A)}/${user('b_pract')}`, { roles: ['admin'] });
     expect(res.statusCode).toBe(400);
     expect(res.json().error).toBe('This person is not in the practice');
   });

@@ -61,7 +61,7 @@ def test_setup_migrate_create_practice_and_check(rds_like):
     org = r.stdout.strip().rsplit(" ", 1)[-1]
     uuid.UUID(org)
     role = _psql(f"begin; set local role practice_app; select set_config('app.user_id', '{admin_id}', true) as _x \\gset\n"
-                 f"select my_role('{org}'); commit;", db=DB).stdout.strip()
+                 f"select array_to_string(my_roles('{org}'), ','); commit;", db=DB).stdout.strip()
     assert role == "admin"
 
     r = run("check")

@@ -13,15 +13,15 @@ export interface DevUser {
   id: string;
   label: string;
   practice: string | null;
-  role: Role | null;
+  roles: Role[];
 }
 
 export const DEV_USERS: readonly DevUser[] = [
-  { key: 'a_admin', id: 'a1000000-0000-0000-0000-000000000001', label: 'Practice A admin', practice: DEV_PRACTICES.A, role: 'admin' },
-  { key: 'a_pract', id: 'a1000000-0000-0000-0000-000000000002', label: 'Practice A practitioner', practice: DEV_PRACTICES.A, role: 'practitioner' },
-  { key: 'a_entry', id: 'a1000000-0000-0000-0000-000000000003', label: 'Practice A data entry', practice: DEV_PRACTICES.A, role: 'data_entry' },
-  { key: 'b_admin', id: 'b1000000-0000-0000-0000-000000000001', label: 'Practice B admin', practice: DEV_PRACTICES.B, role: 'admin' },
-  { key: 'b_pract', id: 'b1000000-0000-0000-0000-000000000002', label: 'Practice B practitioner', practice: DEV_PRACTICES.B, role: 'practitioner' },
-  { key: 'b_entry', id: 'b1000000-0000-0000-0000-000000000003', label: 'Practice B data entry', practice: DEV_PRACTICES.B, role: 'data_entry' },
-  { key: 'nobody', id: 'c1000000-0000-0000-0000-000000000009', label: 'Signed in, no practice', practice: null, role: null },
+  { key: 'a_admin', id: 'a1000000-0000-0000-0000-000000000001', label: 'Practice A admin', practice: DEV_PRACTICES.A, roles: ['admin'] },
+  { key: 'a_pract', id: 'a1000000-0000-0000-0000-000000000002', label: 'Practice A practitioner', practice: DEV_PRACTICES.A, roles: ['practitioner'] },
+  { key: 'a_entry', id: 'a1000000-0000-0000-0000-000000000003', label: 'Practice A data entry', practice: DEV_PRACTICES.A, roles: ['data_entry'] },
+  { key: 'b_admin', id: 'b1000000-0000-0000-0000-000000000001', label: 'Practice B admin', practice: DEV_PRACTICES.B, roles: ['admin'] },
+  { key: 'b_pract', id: 'b1000000-0000-0000-0000-000000000002', label: 'Practice B practitioner', practice: DEV_PRACTICES.B, roles: ['practitioner'] },
+  { key: 'b_entry', id: 'b1000000-0000-0000-0000-000000000003', label: 'Practice B data entry', practice: DEV_PRACTICES.B, roles: ['data_entry'] },
+  { key: 'nobody', id: 'c1000000-0000-0000-0000-000000000009', label: 'Signed in, no practice', practice: null, roles: [] },
 ];

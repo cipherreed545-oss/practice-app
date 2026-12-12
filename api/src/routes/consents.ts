@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import { CURRENT_NOTICES, type ConsentGivenBy, type ConsentHistory, type ConsentPurpose, type ConsentRecord, type ConsentStatus } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, logAccess, requirePatient, requireRole } from '../practice.ts';
+import { inPractice, logAccess, requireAbility, requirePatient } from '../practice.ts';
 import { CURRENT_CONSENTS_SQL } from './patients.ts';
 import { consentBody, consentRecord, patientParams } from './schemas.ts';
 
@@ -48,7 +48,7 @@ export async function consentRoutes(app: FastifyInstance) {
     { schema: { params: patientParams, body: consentBody, response: { 201: consentRecord } } },
     async (request, reply) => {
       const record = await inPractice(request, request.params.orgId, async (ctx) => {
-        requireRole(ctx, ['admin', 'practitioner'], 'Only practitioners and admins can record consent.');
+        requireAbility(ctx, 'consent', 'Only practitioners and admins can record consent.');
         await requirePatient(ctx, request.params.patientId);
         const { purpose, status, givenBy, noticeVersion } = request.body;
         // Only a notice version from config/consent_notices.json that is still offered.

@@ -49,13 +49,13 @@ Phase 4 (scans) is built. Its "Done when" is proven by a browser test (`e2e/scan
 - Screens: "Scanned pages" on the patient page (upload many pages at once in name order, thumbnails, identity pages, rotate, withdraw); a page viewer beside the form during historical entry and review (zoom, fit to width, rotate, previous and next page, "This page belongs to this visit", page reference filled in from the linked pages).
 
 Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.ts`): an admin adds a practitioner, who records a patient's identity details and consent; data entry sees the consent but never the name; the admin removes the practitioner, who is locked out at once; practice B sees none of it.
-- People (admins only): "People" page to add a person (email, display name, role), change roles and names, and remove people (they lose access at once; their names stay on history; if they have no practice left, their sign-in account is turned off too, and re-inviting turns it back on). At least one admin always remains. On this computer, invited people appear in the dummy-user sign-in list; in AWS, Cognito will email them a temporary password (Phase 7).
+- People (admins only): "People" page to add a person (email, display name, one or more roles), change roles and names, and remove people (they lose access at once; their names stay on history; if they have no practice left, their sign-in account is turned off too, and re-inviting turns it back on). At least one admin always remains. On this computer, invited people appear in the dummy-user sign-in list; in AWS, Cognito will email them a temporary password (Phase 7).
 
 | Endpoint | What it does |
 |---|---|
 | `GET /api/practices/:orgId/members` | Everyone who is or was in the practice, with emails (admins only) |
-| `POST /api/practices/:orgId/members` | Add a person: `{"email", "displayName", "role"}` |
-| `PATCH /api/practices/:orgId/members/:userId` | Change role or display name |
+| `POST /api/practices/:orgId/members` | Add a person: `{"email", "displayName", "roles": [...]}` |
+| `PATCH /api/practices/:orgId/members/:userId` | Change roles (`{"roles": [...]}`) or display name |
 | `POST /api/practices/:orgId/members/:userId/remove` | Remove a person (kept as removed, never deleted) |
 
 - Medicine list: "Medicines" page (everyone can see it; admins and practitioners add one or paste many, rename, retire, restore). The visit form's Medicine box suggests these names; other names can still be typed for old records.

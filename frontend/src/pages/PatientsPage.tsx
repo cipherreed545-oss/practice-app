@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
-import type { IdentitySearchResult, PatientList, PatientSummary } from '@practice/shared';
+import { can, type IdentitySearchResult, type PatientList, type PatientSummary } from '@practice/shared';
 import { api } from '../api.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 
@@ -11,7 +11,7 @@ export function PatientsPage() {
   if (loading) return <p>Loading…</p>;
   if (error) return <ErrorMessage error={error} />;
   if (!practice) return <NotFound />;
-  return <PatientsList orgId={practice.id} canSeeIdentity={practice.role !== 'data_entry'} />;
+  return <PatientsList orgId={practice.id} canSeeIdentity={can(practice.roles, 'identity')} />;
 }
 
 /** Practitioners and admins only: find a patient by any part of their name. */
@@ -33,7 +33,7 @@ function FindByName({ orgId }: { orgId: string }) {
     <section className="card" aria-label="Find by name">
         <h2>Find by name</h2>
         <label className="field">
-          <span>Patient's name (practitioners and admins only)</span>
+          <span>Patient's name (practitioners, admins and front desk only)</span>
           <input type="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="At least two letters" autoComplete="off" />
         </label>
         {term.length >= 2 && (results.isPending ? <p>Searching…</p> : results.isError ? <ErrorMessage error={results.error} /> :

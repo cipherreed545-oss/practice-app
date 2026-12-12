@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { MeResponse, PracticeMembership, StaffList } from '@practice/shared';
+import { can, type MeResponse, type Role, type StaffList } from '@practice/shared';
 import { api } from './api.ts';
 import { getToken, onTokenChange } from './auth.ts';
 
@@ -15,11 +15,7 @@ export function useMe() {
   return useQuery({ queryKey: ['me', token], queryFn: () => api<MeResponse>('/api/me'), enabled: !!token });
 }
 
-export const ROLE_LABELS: Record<PracticeMembership['role'], string> = {
-  admin: 'Admin',
-  practitioner: 'Practitioner',
-  data_entry: 'Data entry',
-};
+export { ROLE_LABELS } from '@practice/shared';
 
 /** Turns a user id into words for the screen: "you", a colleague's display name, or a fallback. */
 export function useNames(orgId: string | undefined): (userId: string | null) => string {
@@ -38,12 +34,12 @@ export function useNames(orgId: string | undefined): (userId: string | null) => 
   };
 }
 
-/** How many drafts wait for review (practitioners and admins only). */
-export function useWaitingCount(orgId: string | undefined, role: PracticeMembership['role'] | undefined) {
+/** How many drafts wait for review (people whose roles include the review queue). */
+export function useWaitingCount(orgId: string | undefined, roles: readonly Role[] | undefined) {
   return useQuery({
     queryKey: ['queue', orgId, 'count'],
     queryFn: () => api<{ waiting: number }>(`/api/practices/${orgId}/review-queue?limit=1`),
-    enabled: !!orgId && (role === 'practitioner' || role === 'admin'),
+    enabled: !!orgId && can(roles, 'reviewQueue'),
     select: (q) => q.waiting,
   });
 }

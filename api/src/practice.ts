@@ -1,29 +1,41 @@
 // Work inside one practice. The practice id comes from the address (/api/practices/:orgId/...).
-// Inside the transaction we look up the caller's role there. No role means the practice does not
-// exist for this person, and they get "Not found." (never "forbidden", which would confirm it exists).
+// Inside the transaction we look up the caller's roles there (a person may hold several). No role means
+// the practice does not exist for this person, and they get "Not found." (never "forbidden", which would
+// confirm it exists).
 // Row-level security in the database is still the real guard; this gives clean answers.
 import type { FastifyRequest } from 'fastify';
-import type { AccessKind, Role } from '@practice/shared';
+import { can, rolesFor, type Ability, type AccessKind, type Role } from '@practice/shared';
 import type { Tx } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 
 export interface PracticeContext {
   tx: Tx;
   orgId: string;
-  role: Role;
+  roles: Role[];
 }
 
 export function inPractice<T>(request: FastifyRequest, orgId: string, work: (ctx: PracticeContext) => Promise<T>): Promise<T> {
   return request.tx(async (tx) => {
-    const r = await tx.query<{ role: Role | null }>('select my_role($1::uuid) as role', [orgId]);
-    const role = r.rows[0]?.role;
-    if (!role) throw notFound();
-    return work({ tx, orgId, role });
+    const r = await tx.query<{ roles: Role[] }>('select my_roles($1::uuid) as roles', [orgId]);
+    const roles = r.rows[0]?.roles ?? [];
+    if (roles.length === 0) throw notFound();
+    return work({ tx, orgId, roles });
   });
 }
 
+/** Answer 403 with this message unless the caller holds at least one of these roles. */
 export function requireRole(ctx: PracticeContext, roles: readonly Role[], message: string): void {
-  if (!roles.includes(ctx.role)) throw new HttpError(403, message);
+  if (!ctx.roles.some((r) => roles.includes(r))) throw new HttpError(403, message);
+}
+
+/** Answer 403 with this message unless one of the caller's roles allows this (shared/src/roles.ts). */
+export function requireAbility(ctx: PracticeContext, ability: Ability, message: string): void {
+  requireRole(ctx, rolesFor(ability), message);
+}
+
+/** May the caller do this here? */
+export function allowed(ctx: PracticeContext, ability: Ability): boolean {
+  return can(ctx.roles, ability);
 }
 
 /**

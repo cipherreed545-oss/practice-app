@@ -1,4 +1,4 @@
-// Name, phone and address on the patient page: practitioners and admins only. Data entry never
+// Name, phone and address on the patient page: practitioners, admins and front desk only. Other roles never
 // requests them (and the API would refuse); they see a short note instead.
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ export function IdentitySection({ orgId, patientId, canSee }: { orgId: string; p
     return (
       <section className="card" aria-label="Identity details">
         <h2>Identity details</h2>
-        <p className="muted">Names, phone numbers and addresses are shown to practitioners and admins only.</p>
+        <p className="muted">Names, phone numbers and addresses are shown to practitioners, admins and front desk only.</p>
       </section>
     );
   }

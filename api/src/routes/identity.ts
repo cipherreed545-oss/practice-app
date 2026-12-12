@@ -1,14 +1,13 @@
-// Patients' names, phone numbers and addresses (patient_identity). Practitioners and admins only:
-// the database refuses everyone else (migration 001), and these routes say so plainly. Nothing else
+// Patients' names, phone numbers and addresses (patient_identity). Practitioners, admins and front desk
+// only: the database refuses everyone else (migrations 001 and 012), and these routes say so plainly. Nothing else
 // in the API ever returns these fields (CLAUDE.md rule 7). Views will be logged in Phase 6.
 import type { FastifyInstance } from 'fastify';
 import type { IdentitySearchResult, PatientIdentity } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, logAccess, requirePatient, requireRole } from '../practice.ts';
+import { inPractice, logAccess, requireAbility, requirePatient } from '../practice.ts';
 import { patientParams, practiceParams } from './schemas.ts';
 
-export const IDENTITY_ROLES = ['admin', 'practitioner'] as const;
-const ONLY = 'Names, phone numbers and addresses are shown to practitioners and admins only.';
+const ONLY = 'Names, phone numbers and addresses are shown to practitioners, admins and front desk only.';
 
 const identitySchema = {
   type: 'object', additionalProperties: false, required: ['fullName', 'phone', 'address', 'updatedAt'],
@@ -32,7 +31,7 @@ export async function identityRoutes(app: FastifyInstance) {
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<PatientIdentity> => {
         await requirePatient(ctx, request.params.patientId);
-        requireRole(ctx, IDENTITY_ROLES, ONLY);
+        requireAbility(ctx, 'identity', ONLY);
         const r = await ctx.tx.query<PatientIdentity>(
           `select ${COLUMNS} from patient_identity where patient_id = $1 and org_id = $2`, [request.params.patientId, ctx.orgId]);
         await logAccess(ctx, 'identity', { patientId: request.params.patientId });
@@ -59,7 +58,7 @@ export async function identityRoutes(app: FastifyInstance) {
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
         await requirePatient(ctx, request.params.patientId);
-        requireRole(ctx, IDENTITY_ROLES, ONLY);
+        requireAbility(ctx, 'identity', ONLY);
         const fullName = tidy(request.body.fullName);
         if (!fullName) throw new HttpError(400, 'Write the patient’s name.');
         const r = await ctx.tx.query<PatientIdentity>(
@@ -97,7 +96,7 @@ export async function identityRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
-        requireRole(ctx, IDENTITY_ROLES, ONLY);
+        requireAbility(ctx, 'identity', ONLY);
         const term = tidy(request.query.name);
         if (!term || term.length < 2) throw new HttpError(400, 'Type at least two letters of the name.');
         const r = await ctx.tx.query<IdentitySearchResult>(

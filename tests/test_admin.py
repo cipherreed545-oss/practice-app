@@ -18,7 +18,7 @@ def practice_c(db):
     _psql("set session_replication_role = replica;\n"
           f"insert into organizations(id, name) values ('{ORG_C}', 'Practice C (dummy, admin tests)');\n"
           f"insert into users(id, email) values ('{C_ADMIN}', 'c_admin@example.test'), ('{C_PRACT}', 'c_pract@example.test');\n"
-          f"insert into memberships(user_id, org_id, role) values ('{C_ADMIN}', '{ORG_C}', 'admin'), ('{C_PRACT}', '{ORG_C}', 'practitioner');\n"
+          f"insert into memberships(user_id, org_id, roles) values ('{C_ADMIN}', '{ORG_C}', '{{admin}}'), ('{C_PRACT}', '{ORG_C}', '{{practitioner}}');\n"
           f"insert into practice_staff values ('{ORG_C}', '{C_ADMIN}', 'c_admin (dummy)'), ('{ORG_C}', '{C_PRACT}', 'c_pract (dummy)');\n"
           f"insert into patients(id, org_id, code) values ('{C_PATIENT}', '{ORG_C}', 'C001');\n")
 
@@ -62,12 +62,12 @@ def c_fail(sql, needle, user=C_ADMIN):
 
 def invite(role="practitioner", name="New person (dummy)", org=ORG_C):
     new = str(uuid.uuid4())
-    c_admin(f"select invite_member('{org}','{new}','{new[:8]}@example.test','{name}','{role}');")
+    c_admin(f"select invite_member('{org}','{new}','{new[:8]}@example.test','{name}','{{{role}}}');")
     return new
 
 
 def members(org=ORG_C):
-    rows = c_admin(f"select user_id || ':' || role || ':' || status from list_members('{org}');")
+    rows = c_admin(f"select user_id || ':' || array_to_string(roles, ',') || ':' || status from list_members('{org}');")
     return {r.split(":")[0]: r.split(":", 1)[1] for r in rows.splitlines()}
 
 
@@ -84,33 +84,33 @@ def test_an_admin_invites_someone_who_can_then_use_the_practice():
 
 @pytest.mark.parametrize("who", ["a_pract", "a_entry"])
 def test_only_admins_invite(who):
-    must_fail(who, f"select invite_member('{ORG_A}','{uuid.uuid4()}','x@example.test','X','admin');",
+    must_fail(who, f"select invite_member('{ORG_A}','{uuid.uuid4()}','x@example.test','X','{{admin}}');",
               "Only an admin of this practice can manage people")
-    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','x@example.test','X','admin');", "Only an admin", user=C_PRACT)
+    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','x@example.test','X','{{admin}}');", "Only an admin", user=C_PRACT)
 
 
 def test_an_admin_cannot_manage_another_practice():
-    for sql in (f"select invite_member('{ORG_B}','{uuid.uuid4()}','y@example.test','Y','admin');",
+    for sql in (f"select invite_member('{ORG_B}','{uuid.uuid4()}','y@example.test','Y','{{admin}}');",
                 f"select list_members('{ORG_B}');",
-                f"select set_member_role('{ORG_B}','{uid('b_entry')}','admin');",
+                f"select set_member_roles('{ORG_B}','{uid('b_entry')}','{{admin}}');",
                 f"select remove_member('{ORG_B}','{uid('b_pract')}');",
                 f"select set_display_name('{ORG_B}','{uid('b_pract')}','X');"):
         must_fail("a_admin", sql, "Only an admin of this practice")
-    assert scalar("b_admin", f"select role || status from list_members('{ORG_B}') where user_id='{uid('b_pract')}';") == "practitioneractive"
+    assert scalar("b_admin", f"select array_to_string(roles, ',') || status from list_members('{ORG_B}') where user_id='{uid('b_pract')}';") == "practitioneractive"
 
 
 def test_invites_are_checked():
-    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','not-an-email','X','admin');", "email address")
-    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','z@example.test','  ','admin');", "display name")
-    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','z@example.test','Z','owner');", "The role must be")
-    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','c_pract@example.test','Z','admin');", "belongs to another account")
-    c_fail(f"select invite_member('{ORG_C}','{C_PRACT}','c_pract@example.test','Z','admin');", "already in the practice")
+    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','not-an-email','X','{{admin}}');", "email address")
+    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','z@example.test','  ','{{admin}}');", "display name")
+    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','z@example.test','Z','{{owner}}');", "Choose one or more roles")
+    c_fail(f"select invite_member('{ORG_C}','{uuid.uuid4()}','c_pract@example.test','Z','{{admin}}');", "belongs to another account")
+    c_fail(f"select invite_member('{ORG_C}','{C_PRACT}','c_pract@example.test','Z','{{admin}}');", "already in the practice")
     assert members()[C_PRACT] == "practitioner:active"
 
 
 def test_one_person_can_belong_to_two_practices():
     new = invite()
-    scalar("b_admin", f"select invite_member('{ORG_B}','{new}','{new[:8]}@example.test','Also in B (dummy)','data_entry');")
+    scalar("b_admin", f"select invite_member('{ORG_B}','{new}','{new[:8]}@example.test','Also in B (dummy)','{{data_entry}}');")
     assert as_id(new, "select count(*) from organizations;").out == "2"
     scalar("b_admin", f"select remove_member('{ORG_B}','{new}');")   # leave practice B as it was
 
@@ -119,18 +119,18 @@ def test_one_person_can_belong_to_two_practices():
 
 def test_an_admin_changes_a_role():
     new = invite(role="data_entry")
-    c_admin(f"select set_member_role('{ORG_C}','{new}','practitioner');")
+    c_admin(f"select set_member_roles('{ORG_C}','{new}','{{practitioner}}');")
     assert members()[new] == "practitioner:active"
-    assert as_id(new, f"select my_role('{ORG_C}');").out == "practitioner"
+    assert as_id(new, f"select array_to_string(my_roles('{ORG_C}'), ',');").out == "practitioner"
 
 
 def test_the_last_admin_cannot_be_demoted_or_removed():
-    must_fail("a_admin", f"select set_member_role('{ORG_A}','{uid('a_admin')}','practitioner');", "at least one admin")
+    must_fail("a_admin", f"select set_member_roles('{ORG_A}','{uid('a_admin')}','{{practitioner}}');", "at least one admin")
     must_fail("a_admin", f"select remove_member('{ORG_A}','{uid('a_admin')}');", "at least one admin")
     c_fail(f"select remove_member('{ORG_C}','{C_ADMIN}');", "at least one admin")
     # With a second admin, one may step down.
     second = invite(role="admin", name="Second admin (dummy)")
-    r = as_id(second, f"select set_member_role('{ORG_C}','{second}','practitioner');")
+    r = as_id(second, f"select set_member_roles('{ORG_C}','{second}','{{practitioner}}');")
     assert r.ok, r.err
     assert members()[second] == "practitioner:active"
     assert members()[C_ADMIN] == "admin:active"
@@ -154,7 +154,7 @@ def test_a_removed_person_loses_access_but_keeps_their_name_on_history():
 def test_a_removed_person_can_be_invited_back():
     back = invite(role="data_entry")
     c_admin(f"select remove_member('{ORG_C}','{back}');")
-    c_admin(f"select invite_member('{ORG_C}','{back}','{back[:8]}@example.test','Returner (dummy)','practitioner');")
+    c_admin(f"select invite_member('{ORG_C}','{back}','{back[:8]}@example.test','Returner (dummy)','{{practitioner}}');")
     assert members()[back] == "practitioner:active"
 
 
@@ -166,8 +166,8 @@ def test_admins_rename_people():
 
 
 def test_the_app_cannot_write_people_tables_directly():
-    for sql in (f"update memberships set role='admin' where user_id='{uid('a_entry')}';",
-                f"insert into memberships(user_id, org_id, role) values ('{uid('b_entry')}','{ORG_A}','admin');",
+    for sql in (f"update memberships set roles='{{admin}}' where user_id='{uid('a_entry')}';",
+                f"insert into memberships(user_id, org_id, roles) values ('{uid('b_entry')}','{ORG_A}','{{admin}}');",
                 f"update users set email='x@example.test' where id='{uid('a_admin')}';",
                 f"insert into users(id, email) values ('{uuid.uuid4()}','q@example.test');",
                 f"update practice_staff set display_name='x' where org_id='{ORG_A}';"):
@@ -232,7 +232,7 @@ def test_a_removed_one_practice_person_no_longer_needs_their_sign_in():
 
 def test_someone_still_active_in_another_practice_keeps_it():
     both = invite(name="Two practices 010 (dummy)")
-    scalar("b_admin", f"select invite_member('{ORG_B}','{both}','{both[:8]}@example.test','Also in B (dummy)','data_entry');")
+    scalar("b_admin", f"select invite_member('{ORG_B}','{both}','{both[:8]}@example.test','Also in B (dummy)','{{data_entry}}');")
     c_admin(f"select remove_member('{ORG_C}','{both}');")
     assert c_admin(f"select signin_still_needed('{ORG_C}','{both}');") == "t"
     # Once B removes them too, nothing needs the account.

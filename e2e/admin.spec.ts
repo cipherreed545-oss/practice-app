@@ -22,7 +22,9 @@ test('people, identity details and consent, end to end', async ({ page }) => {
   const form = page.getByRole('form', { name: 'Add a person' });
   await form.getByLabel('Email').fill(EMAIL);
   await form.getByLabel('Name shown to colleagues').fill(NAME);
-  await form.getByLabel('Role').selectOption({ label: 'Practitioner' });
+  const roles = form.getByRole('group', { name: 'Roles (tick one or more)' });
+  await roles.getByRole('checkbox', { name: /^Data entry/ }).uncheck();
+  await roles.getByRole('checkbox', { name: /^Practitioner/ }).check();
   await form.getByRole('button', { name: 'Add person' }).click();
   await expect(page.getByRole('status')).toContainText(`Added ${NAME} as practitioner`);
   await signOut(page);

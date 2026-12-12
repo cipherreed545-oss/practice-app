@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeResponse } from '@practice/shared';
 import { A, fakeApi, meA, renderAt, signedIn } from './helpers.tsx';
 
-const mePract: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000002', email: 'p@example.test', practices: [{ id: A, name: 'Practice A (dummy)', role: 'practitioner' }] };
+const mePract: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000002', email: 'p@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['practitioner'] }] };
 const PID = 'a2000000-0000-0000-0000-000000000001';
 const patientApi = `/api/practices/${A}/patients/${PID}`;
 const patient = { id: PID, code: 'P001', createdAt: '2026-01-05T10:00:00Z', visitCount: 0, lastVisitDate: null, hasIdentity: true, consents: [] };
@@ -51,7 +51,7 @@ describe('identity details on the patient page', () => {
     const calls = patientPage(meA);
     renderAt(`/practices/${A}/patients/${PID}`);
     const section = within(await screen.findByRole('region', { name: 'Identity details' }));
-    expect(section.getByText('Names, phone numbers and addresses are shown to practitioners and admins only.')).toBeInTheDocument();
+    expect(section.getByText('Names, phone numbers and addresses are shown to practitioners, admins and front desk only.')).toBeInTheDocument();
     await screen.findByRole('heading', { name: 'Timeline' });
     expect(calls.some((c) => c.url.pathname.endsWith('/identity'))).toBe(false);
     expect(screen.queryByText('Dummy Person A1')).not.toBeInTheDocument();
