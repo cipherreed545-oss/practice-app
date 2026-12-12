@@ -65,10 +65,16 @@ test('dispensing takes the batch that expires first and never expired stock', as
   await expect(dispensed).toContainText('Gave 3 tablets');
   await expect(dispensed).not.toContainText('E2E-OLD');
 
-  // More than the usable stock is refused, even though expired stock would make up the difference.
-  await rx.getByLabel(`How many of ${MEDICINE}`).fill('48');
+  // More than the usable stock is refused, even though expired stock would make up the difference:
+  // the form will not send it, and the server refuses it too.
+  const amount = rx.getByLabel(`How many of ${MEDICINE}`);
+  await amount.fill('48');
   await rx.getByRole('button', { name: 'Give' }).click();
-  await expect(rx).toContainText('Not enough usable stock');
+  expect(await amount.evaluate((el) => (el as HTMLInputElement).validity.rangeOverflow)).toBe(true);
+  const tooMany = await apiCall(page, 'POST', `/api/practices/${PRACTICE_A}/visits/${visitId}/dispense`,
+    { item: 0, branchId, quantity: 48 });
+  expect(tooMany.status).toBe(400);
+  expect(JSON.stringify(tooMany.body)).toContain('Not enough usable stock');
 
   const stock = await apiCall(page, 'GET', `/api/practices/${PRACTICE_A}/stock?branchId=${branchId}`);
   const onHand = Object.fromEntries(stock.body.batches.filter((b: { medicineId: string }) => b.medicineId === medicineId)
