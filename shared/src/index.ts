@@ -78,7 +78,7 @@ export interface PatientList {
   nextAfter: string | null;
 }
 
-export const CONSENT_PURPOSES = ['care_record', 'ai_decision_support', 'ai_model_training', 'pooled_training'] as const;
+export const CONSENT_PURPOSES = ['care_record', 'ai_decision_support', 'ai_model_training', 'pooled_training', 'ai_scan_reading'] as const;
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 export type ConsentStatus = 'given' | 'withdrawn';
 export type ConsentGivenBy = 'patient' | 'parent_or_guardian';

@@ -12,6 +12,7 @@ export const PURPOSE_LABELS: Record<ConsentPurpose, string> = {
   ai_decision_support: 'AI decision support',
   ai_model_training: 'Training our own AI model',
   pooled_training: 'Pooled training across practices',
+  ai_scan_reading: 'Reading scanned pages with AI',
 };
 const GIVEN_BY: Record<ConsentGivenBy, string> = { patient: 'the patient', parent_or_guardian: 'a parent or guardian' };
 
