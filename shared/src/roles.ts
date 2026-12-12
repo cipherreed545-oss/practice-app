@@ -40,6 +40,10 @@ export type Ability =
   | 'stock'             // see pharmacy stock, batches and their history
   | 'manageStock'       // receive and adjust stock, set reorder levels
   | 'dispense'          // see verified prescriptions (rows and patient code only) and dispense them
+  | 'seeProgrammes'     // see panchakarma programmes, their sessions, consent and notes (migration 040)
+  | 'planProgrammes'    // plan, book, cancel and stop programmes; record procedure consent
+  | 'manageTemplates'   // add and retire programme templates
+  | 'runSessions'       // start and finish therapy sessions and write session notes (therapists: their own)
   | 'admin';            // people, access log
 
 const ABILITIES: Record<Ability, readonly Role[]> = {
@@ -58,6 +62,10 @@ const ABILITIES: Record<Ability, readonly Role[]> = {
   stock: ['admin', 'practitioner', 'visiting_practitioner', 'pharmacist'],
   manageStock: ['admin', 'pharmacist'],
   dispense: ['admin', 'practitioner', 'visiting_practitioner', 'pharmacist'],
+  seeProgrammes: ['admin', 'practitioner', 'visiting_practitioner', 'therapist'],
+  planProgrammes: ['admin', 'practitioner', 'visiting_practitioner'],
+  manageTemplates: ['admin', 'practitioner'],
+  runSessions: ['admin', 'practitioner', 'visiting_practitioner', 'therapist'],
   admin: ['admin'],
 };
 
