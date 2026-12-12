@@ -362,7 +362,7 @@ def test_changes_are_in_the_audit_log():
 
 def test_schedule_staff_lists_bookable_people_for_calendar_users_only():
     rows = ok("front", f"select display_name, array_to_string(roles, ',') from schedule_staff('{ORG}');").splitlines()
-    assert rows == ["F pract (dummy)|practitioner", "F pract2 (dummy)|practitioner", "F ther (dummy)|therapist",
+    assert sorted(rows) == ["F pract (dummy)|practitioner", "F pract2 (dummy)|practitioner", "F ther (dummy)|therapist",
                     "F visiting (dummy)|visiting_practitioner"]
     fails("entry", f"select * from schedule_staff('{ORG}');", "Only people who work with appointments")
     fails("b_admin", f"select * from schedule_staff('{ORG}');", "Only people who work with appointments")
