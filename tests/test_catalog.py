@@ -38,7 +38,7 @@ def test_application_role_has_no_access_to_migration_bookkeeping():
 
 
 def test_every_table_has_an_org_or_is_explicitly_shared():
-    shared = {"users", "organizations", "schema_versions", "terminology", "schema_migrations", "memberships"}
+    shared = {"users", "organizations", "schema_versions", "terminology", "schema_migrations", "memberships", "gst_rates"}
     no_org = q("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                "where n.nspname = 'public' and c.relkind = 'r' and not exists "
                "(select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped);")
