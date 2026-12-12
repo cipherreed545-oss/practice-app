@@ -15,6 +15,7 @@ import { allowed, inPractice, logAccess, requireAbility, requireCheckedRegistrat
 
 const CLINICAL_ONLY = 'Visits and scans are shown to practitioners, admins and data entry only.';
 import { checkVisitData } from '../visitSchema.ts';
+import { recordCheck } from '../ai/fieldCheck.ts';
 import { findIdentifiers, type RecordedIdentity } from '../identifierCheck.ts';
 import { patientParams, uuid } from './schemas.ts';
 
@@ -316,6 +317,7 @@ export async function visitRoutes(app: FastifyInstance) {
           properties: {
             version: { type: 'string', minLength: 1, maxLength: 64 }, visitDate, visitType, data: formData, sourceText, sourcePageRef,
             scanIds, branchId, verify: { type: 'boolean' },
+            checkedFields: { type: 'array', maxItems: 2000, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 300 } },
           },
         },
         response: { 200: savedResponse },
@@ -355,6 +357,7 @@ export async function visitRoutes(app: FastifyInstance) {
         if (r.rowCount !== 1) throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
         // The database has returned a changed visit to draft. Verifying is a separate step, in the same transaction.
         if (body.verify) {
+          await recordCheck(ctx, current.id, body.checkedFields);
           await ctx.tx.query("update visits set status = 'verified' where id = $1 and org_id = $2 and status = 'draft'", [current.id, ctx.orgId]);
         }
         const warnings = await warningsFor(ctx, current.patientId, current.id, date, type);

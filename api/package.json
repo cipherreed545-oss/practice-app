@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=../.env --env-file-if-exists=/tmp/practice-s3/env src/server.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "evaluate-reading": "node scripts/evaluate-reading.ts"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1189.0",
