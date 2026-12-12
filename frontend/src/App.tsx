@@ -20,6 +20,7 @@ import { RegistrationPage } from './pages/RegistrationPage.tsx';
 import { AppointmentsPage } from './pages/AppointmentsPage.tsx';
 import { QueuePage } from './pages/QueuePage.tsx';
 import { RoomsPage } from './pages/RoomsPage.tsx';
+import { ProgrammePage, ProgrammesPage, ProgrammeTemplatesPage } from './pages/ProgrammesPage.tsx';
 import { NotFound } from './ui.tsx';
 import { useIdleSignOut } from './idle.ts';
 
@@ -44,6 +45,9 @@ export function App() {
       <Route path="/practices/:orgId/queue" element={<SignedIn><QueuePage /></SignedIn>} />
       <Route path="/practices/:orgId/rooms" element={<SignedIn><RoomsPage /></SignedIn>} />
       <Route path="/practices/:orgId/registration" element={<SignedIn><RegistrationPage /></SignedIn>} />
+      <Route path="/practices/:orgId/programmes" element={<SignedIn><ProgrammesPage /></SignedIn>} />
+      <Route path="/practices/:orgId/programmes/:programmeId" element={<SignedIn><ProgrammePage /></SignedIn>} />
+      <Route path="/practices/:orgId/programme-templates" element={<SignedIn><ProgrammeTemplatesPage /></SignedIn>} />
       <Route path="/practices/:orgId/access-log" element={<SignedIn><AccessLogPage /></SignedIn>} />
       <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
     </Routes>
@@ -99,6 +103,7 @@ function Header() {
       )}
       {practice && can(practice.roles, 'seeSchedule') && <Link to={`/practices/${practice.id}/queue`}>Today's queue</Link>}
       {practice && can(practice.roles, 'seeSchedule') && <Link to={`/practices/${practice.id}/appointments`}>Appointments</Link>}
+      {practice && can(practice.roles, 'seeProgrammes') && <Link to={`/practices/${practice.id}/programmes`}>Panchakarma</Link>}
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
       {practice && can(practice.roles, 'stock') && <Link to={`/practices/${practice.id}/pharmacy`}>Pharmacy</Link>}
       {practice && can(practice.roles, 'dispense') && <Link to={`/practices/${practice.id}/dispensing`}>Dispensing</Link>}

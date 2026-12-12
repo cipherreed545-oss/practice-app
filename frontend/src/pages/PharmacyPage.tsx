@@ -249,7 +249,7 @@ function BatchRow({ orgId, batch: b, canManage, branches, onDone }: {
       <button type="button" aria-label={`History of ${label}`} onClick={() => setOpen(open === 'history' ? null : 'history')}>History</button>
       {open === 'adjust' && <AdjustForm orgId={orgId} batch={b} onDone={async (t) => { setOpen(null); await onDone(t); }} />}
       {open === 'send' && <SendForm orgId={orgId} batch={b} branches={others} onDone={async (t) => { setOpen(null); await onDone(t); }} />}
-      {open === 'history' && <History orgId={orgId} batch={b} branches={branches} />}
+      {open === 'history' && <History orgId={orgId} batch={b} branches={branches} canManage={canManage} onDone={onDone} />}
     </li>
   );
 }
@@ -347,7 +347,9 @@ const KIND_LABELS: Record<string, string> = {
   session_use: 'Used in a therapy session', session_return: 'Taken back from a therapy session',
 };
 
-function History({ orgId, batch: b, branches }: { orgId: string; batch: StockBatch; branches: Branch[] }) {
+function History({ orgId, batch: b, branches, canManage, onDone }: {
+  orgId: string; batch: StockBatch; branches: Branch[]; canManage: boolean; onDone: (text: string) => Promise<void>;
+}) {
   const names = useNames(orgId);
   const r = useQuery({
     queryKey: ['stock', orgId, 'movements', b.id],
@@ -369,6 +371,9 @@ function History({ orgId, batch: b, branches }: { orgId: string; batch: StockBat
               {m.reason && `: ${ADJUST_REASON_LABELS[m.reason]}`}
               {m.reference && `, invoice ${m.reference}`}
               {m.note && `. ${m.note}`}
+              {canManage && m.kind === 'session_use' && m.programmeSessionId && (m.returnable ?? 0) > 0 && (
+                <OilReturn orgId={orgId} batch={b} sessionId={m.programmeSessionId} returnable={m.returnable ?? 0} onDone={onDone} />
+              )}
             </td>
             <td>{m.quantity > 0 ? `+${m.quantity}` : m.quantity}</td>
             <td>{names(m.createdBy)}</td>
@@ -376,5 +381,41 @@ function History({ orgId, batch: b, branches }: { orgId: string; batch: StockBat
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Oil a therapy session took and did not use goes back into the same batch (migration 041). */
+function OilReturn({ orgId, batch: b, sessionId, returnable, onDone }: {
+  orgId: string; batch: StockBatch; sessionId: string; returnable: number; onDone: (text: string) => Promise<void>;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  if (!open) return <> <button type="button" onClick={() => setOpen(true)}>Take back unused oil</button></>;
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await api(`/api/practices/${orgId}/programme-sessions/${sessionId}/oil-return`, {
+        method: 'POST', body: { batchId: b.id, quantity: Number(amount) },
+      });
+      setOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ['stock', orgId, 'movements', b.id] });
+      await onDone(`Took back ${qty(Number(amount), b.unit)} of ${b.medicine} into batch ${b.batchNo}.`);
+    } catch (err) {
+      setError(err);
+    }
+  }
+  return (
+    <form className="actions" aria-label={`Take back oil into batch ${b.batchNo}`} onSubmit={save}>
+      <label className="field">
+        <span>How much (up to {returnable})</span>
+        <input type="number" required min={1} max={returnable} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </label>
+      <button type="submit" disabled={!amount}>Take back</button>
+      <button type="button" onClick={() => setOpen(false)}>Cancel</button>
+      {error !== null && <ErrorMessage error={error} />}
+    </form>
   );
 }
