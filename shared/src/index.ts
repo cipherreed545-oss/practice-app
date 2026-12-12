@@ -4,6 +4,7 @@ import type { Role } from './roles.ts';
 export * from './roles.ts';
 export * from './aiFields.ts';
 export * from './programmes.ts';
+export * from './billing.ts';
 
 export interface PracticeMembership {
   id: string;
@@ -311,7 +312,7 @@ export interface DevAccountList {
 }
 
 export type AccessKind = 'patient' | 'timeline' | 'visit' | 'identity' | 'identity_search' | 'scans' | 'scan_image'
-  | 'consents' | 'members' | 'review_queue' | 'access_log' | 'schedule' | 'queue' | 'prescriptions' | 'programmes';
+  | 'consents' | 'members' | 'review_queue' | 'access_log' | 'schedule' | 'queue' | 'prescriptions' | 'programmes' | 'billing';
 
 /** One view of a record. Search words are never kept, only how many results a search returned. */
 export interface AccessLogEntry {
@@ -340,6 +341,10 @@ export interface Branch {
   isMain: boolean;
   status: 'active' | 'closed';
   createdAt: string;
+  /** Starts every invoice and credit note number of the branch (migration 050); fixed once used. */
+  invoicePrefix: string | null;
+  /** The branch's GST registration; none means it charges no GST. */
+  gstin: string | null;
 }
 
 export interface BranchList {
@@ -349,6 +354,8 @@ export interface BranchList {
 export interface BranchEdit {
   name?: string;
   status?: 'active' | 'closed';
+  invoicePrefix?: string;
+  gstin?: string | null;
 }
 
 export interface Medicine {

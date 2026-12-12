@@ -21,6 +21,7 @@ export const KIND_LABELS: Record<AccessKind, string> = {
   schedule: 'Viewed appointments with names',
   queue: 'Viewed the queue with names',
   prescriptions: 'Viewed prescriptions to dispense',
+  billing: 'Viewed invoices',
   programmes: 'Viewed panchakarma programmes',
 };
 
