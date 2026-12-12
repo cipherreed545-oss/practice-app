@@ -42,7 +42,7 @@ describe('inviting', () => {
     const accounts = (await t.app.inject({ method: 'GET', url: '/api/dev/accounts' })).json().accounts;
     expect(accounts).toContainEqual({ id: m.userId, label: `${m.email} (invited)` });
     const token = await t.loginAs(m.userId);
-    expect((await as(token).get('/api/me')).json().practices).toEqual([{ id: B, name: 'Practice B (dummy)', roles: ['practitioner'] }]);
+    expect((await as(token).get('/api/me')).json().practices).toEqual([{ id: B, name: 'Practice B (dummy)', roles: ['practitioner'], registration: null }]);
     expect((await as(token).get(`/api/practices/${B}/patients`)).statusCode).toBe(200);
     expect((await as(token).get(`/api/practices/${B}/staff`)).json().staff).toContainEqual({ userId: m.userId, displayName: 'Dr Invited (dummy)' });
   });

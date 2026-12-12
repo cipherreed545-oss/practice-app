@@ -12,6 +12,12 @@ Runs inside the private network as an ECS task (infra/modules/db_task), from the
   create-practice NAME ADMIN_ID ADMIN_EMAIL ADMIN_NAME
                     as migrator: a new practice whose first admin is the Cognito account ADMIN_ID
                     ("sub"), created by hand once (infra/README.md). Prints the practice id.
+  registrations     as migrator: list practitioner registrations not yet checked (practice, person,
+                    council, number, valid until), for the platform owner to look up with the council.
+  check-registration ORG_ID USER_ID NUMBER VALID_UNTIL NOTE
+                    as migrator: mark that registration checked, after looking it up with the
+                    council. NUMBER and VALID_UNTIL (YYYY-MM-DD) must match what was entered, so a
+                    change made in between is never approved. Only then may that person verify visits.
   check             as practice_app: connect over TLS and read one row, to prove the API can.
   drill             read-only, as migrator, for the restore drill (scripts/restore_drill.sh) on a
                     restored copy: the migrations applied, and each table's approximate size.
@@ -134,6 +140,31 @@ def create_practice(name: str, admin_id: str, admin_email: str, admin_name: str)
     print(f"create-practice: practice id {psql(env, script)}")
 
 
+def registrations() -> None:
+    env = connection(secret("MIGRATOR_SECRET"))
+    out = psql(env, "\n".join([
+        "select r.org_id || ' ' || r.user_id || ' | ' || u.email || ' | ' || r.council || ' | ' || r.registration_number",
+        "       || ' | valid until ' || r.valid_until",
+        "  from practitioner_registrations r join users u on u.id = r.user_id",
+        " where r.checked_at is null order by r.updated_at;",
+    ]))
+    print("registrations waiting to be checked:\n" + (out or "none"))
+
+
+def check_registration(org_id: str, user_id: str, number: str, valid_until: str, note: str) -> None:
+    env = connection(secret("MIGRATOR_SECRET"))
+    script = "\n".join([
+        f"\\set org_id {quote_literal(org_id)}",
+        f"\\set user_id {quote_literal(user_id)}",
+        f"\\set number {quote_literal(number)}",
+        f"\\set valid_until {quote_literal(valid_until)}",
+        f"\\set note {quote_literal(note)}",
+        "select check_registration(:'org_id'::uuid, :'user_id'::uuid, :'number', :'valid_until'::date, :'note');",
+    ])
+    psql(env, script)
+    print("check-registration: marked checked")
+
+
 def check() -> None:
     env = connection(secret("APP_SECRET"))
     out = psql(env, "select current_user || ' ' || coalesce((select ssl::text from pg_stat_ssl where pid = pg_backend_pid()), 'unknown');")
@@ -156,9 +187,10 @@ def drill() -> None:
 
 def main(argv: list[str]) -> None:
     commands = {"setup": (setup, 0), "migrate": (migrate, 0), "create-practice": (create_practice, 4), "check": (check, 0),
-                "drill": (drill, 0)}
+                "drill": (drill, 0), "registrations": (registrations, 0), "check-registration": (check_registration, 5)}
     if not argv or argv[0] not in commands or len(argv) - 1 != commands[argv[0]][1]:
-        fail("usage: aws_db_task.py setup | migrate | create-practice NAME ADMIN_ID ADMIN_EMAIL ADMIN_NAME | check | drill")
+        fail("usage: aws_db_task.py setup | migrate | create-practice NAME ADMIN_ID ADMIN_EMAIL ADMIN_NAME | registrations"
+             " | check-registration ORG_ID USER_ID NUMBER VALID_UNTIL NOTE | check | drill")
     func, _ = commands[argv[0]]
     func(*argv[1:])
 

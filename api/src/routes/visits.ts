@@ -11,7 +11,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { NewVisit, SavedVisit, SentBack, Timeline, TimelineEntry, Visit, VisitData, VisitEdit, VisitReview, VisitType } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
-import { allowed, inPractice, logAccess, requireAbility, type PracticeContext } from '../practice.ts';
+import { allowed, inPractice, logAccess, requireAbility, requireCheckedRegistration, type PracticeContext } from '../practice.ts';
 
 const CLINICAL_ONLY = 'Visits and scans are shown to practitioners, admins and data entry only.';
 import { checkVisitData } from '../visitSchema.ts';
@@ -309,6 +309,7 @@ export async function visitRoutes(app: FastifyInstance) {
           throw new HttpError(403, 'This visit has been verified. Only a practitioner or admin can change it.');
         }
         if (body.verify && !allowed(ctx, 'verify')) throw new HttpError(403, 'Only a practitioner can verify a visit.');
+        if (body.verify) await requireCheckedRegistration(ctx);
         if (body.version !== current.version) {
           throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
         }

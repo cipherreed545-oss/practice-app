@@ -14,6 +14,7 @@ import { PeoplePage } from './pages/PeoplePage.tsx';
 import { MedicinesPage } from './pages/MedicinesPage.tsx';
 import { AccessLogPage } from './pages/AccessLogPage.tsx';
 import { BranchesPage } from './pages/BranchesPage.tsx';
+import { RegistrationPage } from './pages/RegistrationPage.tsx';
 import { NotFound } from './ui.tsx';
 import { useIdleSignOut } from './idle.ts';
 
@@ -31,6 +32,7 @@ export function App() {
       <Route path="/practices/:orgId/people" element={<SignedIn><PeoplePage /></SignedIn>} />
       <Route path="/practices/:orgId/medicines" element={<SignedIn><MedicinesPage /></SignedIn>} />
       <Route path="/practices/:orgId/branches" element={<SignedIn><BranchesPage /></SignedIn>} />
+      <Route path="/practices/:orgId/registration" element={<SignedIn><RegistrationPage /></SignedIn>} />
       <Route path="/practices/:orgId/access-log" element={<SignedIn><AccessLogPage /></SignedIn>} />
       <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
     </Routes>
@@ -87,6 +89,7 @@ function Header() {
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/people`}>People</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/branches`}>Branches</Link>}
+      {practice && (can(practice.roles, 'verify') || can(practice.roles, 'admin')) && <Link to={`/practices/${practice.id}/registration`}>Registration</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/access-log`}>Access log</Link>}
       <span className="spacer" />
       {me.data?.email && <span className="muted">{me.data.email}</span>}

@@ -34,6 +34,15 @@ export function requireAbility(ctx: PracticeContext, ability: Ability, message: 
 }
 
 /** May the caller do this here? */
+export const REGISTRATION_NEEDED =
+  'You can verify visits once your registration has been checked and while it is current. Enter or renew it on the Registration page.';
+
+/** Verifying needs a practitioner role and a checked, current registration (migration 014). */
+export async function requireCheckedRegistration(ctx: PracticeContext): Promise<void> {
+  const r = await ctx.tx.query<{ status: string | null }>('select my_registration($1::uuid) as status', [ctx.orgId]);
+  if (r.rows[0]?.status !== 'checked') throw new HttpError(403, REGISTRATION_NEEDED);
+}
+
 export function allowed(ctx: PracticeContext, ability: Ability): boolean {
   return can(ctx.roles, ability);
 }

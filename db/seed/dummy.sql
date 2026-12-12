@@ -38,6 +38,11 @@ insert into practice_staff(org_id, user_id, display_name) values
   ('b0000000-0000-0000-0000-00000000000b', 'b1000000-0000-0000-0000-000000000002', 'Dr Practitioner B (dummy)'),
   ('b0000000-0000-0000-0000-00000000000b', 'b1000000-0000-0000-0000-000000000003', 'Data entry B (dummy)');
 
+-- Practitioners' registrations, already checked by the platform owner, so they can verify visits.
+insert into practitioner_registrations(org_id, user_id, council, registration_number, valid_until, checked_at) values
+  ('a0000000-0000-0000-0000-00000000000a', 'a1000000-0000-0000-0000-000000000002', 'Dummy council', 'DUMMY-A-1', '2099-12-31', now()),
+  ('b0000000-0000-0000-0000-00000000000b', 'b1000000-0000-0000-0000-000000000002', 'Dummy council', 'DUMMY-B-1', '2099-12-31', now());
+
 insert into patients(id, org_id, code) values
   ('a2000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'P001'),
   ('a2000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-00000000000a', 'P002'),

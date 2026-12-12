@@ -6,7 +6,7 @@ import type { Member, MeResponse } from '@practice/shared';
 import { A, fakeApi, meA, renderAt, signedIn } from './helpers.tsx';
 
 const ADMIN = 'a1000000-0000-0000-0000-000000000001';
-const meAdmin: MeResponse = { userId: ADMIN, email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'] }] };
+const meAdmin: MeResponse = { userId: ADMIN, email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'], registration: null }] };
 const membersApi = `/api/practices/${A}/members`;
 const member = (over: Partial<Member>): Member => ({
   userId: 'x', displayName: 'Someone (dummy)', email: 'someone@example.test', roles: ['data_entry'], status: 'active', updatedAt: '2026-01-05T10:00:00Z', ...over,

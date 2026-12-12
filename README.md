@@ -24,7 +24,7 @@ Phase 2 (core app) is built. Its "Done when" is proven by a browser test (`make 
 | `PATCH /api/practices/:orgId/visits/:visitId` | Edit a visit. Refused if someone else saved it in between, or if data entry edits a verified visit |
 | `GET /api/practices/:orgId/patients/:patientId/timeline` | The patient's visits oldest first, with days between visits, complaints, medicines, verification and any send-back note |
 | `GET /api/practices/:orgId/review-queue` | Drafts waiting for review, by patient, oldest first (practitioners and admins) |
-| `POST /api/practices/:orgId/visits/:visitId/verify` | Verify, sending the `version` read (practitioners only) |
+| `POST /api/practices/:orgId/visits/:visitId/verify` | Verify, sending the `version` read (practitioners only, while their registration is checked and current) |
 | `POST /api/practices/:orgId/visits/:visitId/send-back` | Keep a draft and send it back with a note (practitioners only) |
 | `GET /api/practices/:orgId/staff` | Display names of the people in the practice |
 
@@ -69,6 +69,8 @@ Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.t
 | `GET /api/practices/:orgId/branches` | The practice's branches, main branch first (everyone in the practice) |
 | `POST /api/practices/:orgId/branches` | Add a branch: `{"name"}` (admins only) |
 | `PATCH /api/practices/:orgId/branches/:branchId` | Rename, close or reopen: `{"name"?, "status"?}` (admins only; the main branch stays open) |
+| `GET /api/practices/:orgId/registrations` | Practitioner registrations with their status (`checked`, `not_checked`, `expired`): everyone's for admins, your own for anyone else |
+| `PUT /api/practices/:orgId/registrations/:userId` | Enter or renew a registration: `{"council", "registrationNumber", "validUntil"}` (admins, or practitioners for themselves). Changing any detail needs a new check |
 
 - Identity details: name, phone and address on the patient page, and "Find by name" on the patients page, for practitioners and admins only. The patient list marks patients with no identity details yet. Data entry never receives these from any endpoint (tested across the whole API).
 
