@@ -71,6 +71,8 @@ const body = (scanIds: string[], extra: object = {}) =>
 let patient = '';
 let p4 = '';
 let p5 = '';
+let bPatient = '';
+let bPage = '';
 
 beforeAll(async () => {
   t = await devApp({ scanReader: reader, ai: { priceInputPerMTok: 3, priceOutputPerMTok: 15 } });
@@ -79,6 +81,12 @@ beforeAll(async () => {
   patient = await addPatient('a_entry', A, 'AI001');
   p4 = await page(patient, 4);
   p5 = await page(patient, 5);
+  bPatient = await addPatient('b_entry', B, 'AI001');
+  bPage = await page(bPatient, 3, { org: B, key: 'b_entry' });
+  await consent(bPatient, 'given', B, 'b_pract');
+  // Practice A is switched on for every test file (never off, as files run side by side); B stays off
+  // except inside the daily limit test.
+  switchReading(A, true);
 });
 afterAll(async () => { await t.close(); await off.close(); });
 
@@ -91,14 +99,12 @@ describe('switched off unless set up', () => {
     expect(res.statusCode).toBe(503);
   });
 
-  it('needs the practice to be allowed by the platform owner', async () => {
-    switchReading(A, false);
-    const status = await as('a_entry').get(`/api/practices/${A}/scan-reading`);
-    expect(status.json()).toMatchObject({ available: false, reason: 'This practice has not been set up to read pages with AI.' });
-    const res = await as('a_entry').post(readings(A, patient), body([p4]));
+  it('needs the practice to be switched on by the platform owner', async () => {
+    const status = await as('b_entry').get(`/api/practices/${B}/scan-reading`);
+    expect(status.json()).toEqual({ available: false, reason: 'This practice has not been set up to read pages with AI.', maxPages: 6 });
+    const res = await as('b_entry').post(readings(B, bPatient), body([bPage]));
     expect(res.statusCode).toBe(403);
     expect(sent).toHaveLength(0);
-    switchReading(A, true);
     expect((await as('a_entry').get(`/api/practices/${A}/scan-reading`)).json()).toEqual({ available: true, reason: null, maxPages: 6 });
   });
 
@@ -230,9 +236,6 @@ describe('failures are logged too', () => {
 
 describe('limits and isolation', () => {
   it('stops at the practice\'s daily limit', async () => {
-    const bPatient = await addPatient('b_entry', B, 'AI001');
-    const bPage = await page(bPatient, 3, { org: B, key: 'b_entry' });
-    await consent(bPatient, 'given', B, 'b_pract');
     switchReading(B, true);
     const limited = await devApp({ scanReader: reader, ai: { dailyLimitPerPractice: 1 } });
     tokens.set('b_entry', await limited.login('b_entry'));
