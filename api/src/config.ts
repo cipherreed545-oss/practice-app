@@ -77,8 +77,11 @@ function privateRange(entry: string): boolean {
 }
 
 // Cross-region inference profiles start with a geography (us., eu., apac., global. ...) and may send the
-// request outside India. Only a plain in-region model id is accepted.
-const CROSS_REGION = /^(global|us|us-gov|eu|apac|jp|au|ca)\./;
+// request outside India. Accepted: a model in ap-south-1 itself, or the India profile (in.), which AWS
+// documents as routing only between Mumbai (ap-south-1) and Hyderabad (ap-south-2). Current Claude
+// models reach India only through that profile (AWS, 29 September 2026).
+const CROSS_REGION = /^(?!in\.)[a-z-]+\.anthropic\./;
+const CLAUDE_MODEL = /^(in\.)?anthropic\.claude-[a-z0-9.:-]+$/;
 
 function positiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number, max: number): number {
   const raw = env[name]?.trim();
@@ -115,9 +118,9 @@ export function loadAiSettings(env: NodeJS.ProcessEnv, appEnv: string): AiSettin
   if (reader === 'bedrock') {
     const modelId = required(env, 'AI_BEDROCK_MODEL_ID');
     if (CROSS_REGION.test(modelId)) {
-      throw new ConfigError('AI_BEDROCK_MODEL_ID must be a model in ap-south-1 itself, not a cross-region inference profile');
+      throw new ConfigError('AI_BEDROCK_MODEL_ID must be a model in ap-south-1 itself or the India profile (in.), never a profile that can leave India');
     }
-    if (!/^anthropic\.claude-[a-z0-9.:-]+$/.test(modelId)) throw new ConfigError('AI_BEDROCK_MODEL_ID must be an Anthropic Claude model id');
+    if (!CLAUDE_MODEL.test(modelId)) throw new ConfigError('AI_BEDROCK_MODEL_ID must be an Anthropic Claude model id');
     ai.modelId = modelId;
   }
   return ai;
