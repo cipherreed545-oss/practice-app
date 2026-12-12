@@ -113,7 +113,44 @@ function BranchRow({ orgId, branch: b, onDone }: { orgId: string; branch: Branch
             : <button type="button" aria-label={`Reopen ${b.name}`} onClick={() => change({ status: 'active' }, `Reopened ${b.name}.`)}>Reopen</button>)}
         </>
       )}
+      <InvoiceDetails branch={b} onSave={change} />
       {error !== null && <ErrorMessage error={error} />}
     </li>
+  );
+}
+
+/**
+ * What a branch's invoices show: the letters that start its invoice numbers (given automatically, and
+ * fixed once it has issued one) and its GSTIN. A branch without a GSTIN issues bills of supply with no GST.
+ */
+function InvoiceDetails({ branch: b, onSave }: { branch: Branch; onSave: (body: object, text: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [prefix, setPrefix] = useState(b.invoicePrefix ?? '');
+  const [gstin, setGstin] = useState(b.gstin ?? '');
+  const summary = `Invoice numbers start ${b.invoicePrefix ?? '(given with the first invoice)'} · ${b.gstin ? `GSTIN ${b.gstin}` : 'No GSTIN, so no GST is charged'}`;
+  if (!editing) {
+    return (
+      <div className="muted">
+        {summary}{' '}
+        <button type="button" aria-label={`Change invoice details of ${b.name}`} onClick={() => setEditing(true)}>Change invoice details</button>
+      </div>
+    );
+  }
+  const cleanPrefix = prefix.trim().toUpperCase();
+  const cleanGstin = gstin.trim().toUpperCase();
+  return (
+    <div className="actions">
+      <label className="field"><span>Invoice number letters (1 to 3)</span>
+        <input aria-label={`Invoice number letters for ${b.name}`} maxLength={3} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+      </label>
+      <label className="field"><span>GSTIN (leave empty if not registered)</span>
+        <input aria-label={`GSTIN of ${b.name}`} maxLength={15} value={gstin} onChange={(e) => setGstin(e.target.value)} />
+      </label>
+      <button type="button" disabled={!/^[A-Z0-9]{1,3}$/.test(cleanPrefix) && !(cleanPrefix === '' && b.invoicePrefix === null)} onClick={async () => {
+        await onSave({ ...(cleanPrefix ? { invoicePrefix: cleanPrefix } : {}), gstin: cleanGstin || null }, `Saved the invoice details of ${b.name}.`);
+        setEditing(false);
+      }}>Save invoice details</button>
+      <button type="button" onClick={() => { setPrefix(b.invoicePrefix ?? ''); setGstin(b.gstin ?? ''); setEditing(false); }}>Cancel</button>
+    </div>
   );
 }

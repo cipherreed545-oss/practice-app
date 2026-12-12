@@ -16,7 +16,7 @@ export const meA: MeResponse = {
 };
 
 /** Practice A's main branch: the only branch unless a test says otherwise. */
-export const MAIN_BRANCH = { id: 'a6000000-0000-0000-0000-000000000001', name: 'Main branch', isMain: true, status: 'active' as const, createdAt: '2026-01-01T00:00:00Z' };
+export const MAIN_BRANCH = { id: 'a6000000-0000-0000-0000-000000000001', name: 'Main branch', isMain: true, status: 'active' as const, createdAt: '2026-01-01T00:00:00Z', invoicePrefix: null, gstin: null };
 
 /** Dummy staff names, returned for any practice's /staff unless a test says otherwise. */
 export const STAFF = [
