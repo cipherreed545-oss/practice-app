@@ -118,6 +118,14 @@ ul.chips, ul.term-results { list-style: none; margin: 4px 0; padding: 0; }
 ul.term-results { display: grid; gap: 4px; }
 ul.term-results button { text-align: left; }
 
+/* Appointments and the queue (clinic suite step 2). */
+.appointments { list-style: none; padding: 0; margin: 0; }
+.appointments li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.appointments li:last-child { border-bottom: none; }
+.appointments .actions { margin-top: 4px; }
+.appointments .actions button { font-size: 0.85rem; padding: 3px 8px; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
 /* Checking what AI read (step 5) */
 .field-check { width: 100%; border-collapse: collapse; }
 .field-check th, .field-check td { text-align: left; vertical-align: top; padding: 0.35rem 0.5rem; border-top: 1px solid #ddd; }

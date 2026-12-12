@@ -62,6 +62,10 @@ export function PatientPage() {
 
       <Notice state={location.state} />
 
+      {can(practice.roles, 'schedule') && (
+        <p><Link to={`/practices/${practice.id}/appointments?${new URLSearchParams({ patient: p.code })}`}>Book an appointment</Link></p>
+      )}
+
       {clinical ? (
         <>
           <p className="actions">

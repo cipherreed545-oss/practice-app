@@ -92,6 +92,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const orgId = practice.id;
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const appointmentId = !existing && mode === 'new' ? params.get('appointment') : null;
   const queryClient = useQueryClient();
   const nameOf = useNames(orgId);
   const scans = useScans(orgId, patient.id);
@@ -220,6 +221,8 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           sourcePageRef: historical ? sourcePageRef.trim() || null : null,
           scanIds,
           ...(branchId ? { branchId } : {}),
+          // Opened with Start visit from the queue: the visit is linked to that appointment.
+          ...(appointmentId ? { appointmentId } : {}),
         };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/patients/${patient.id}/visits`, { method: 'POST', body });
       }
