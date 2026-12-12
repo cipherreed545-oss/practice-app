@@ -2,7 +2,8 @@
 // The database enforces the rules (migration 004); these routes check roles first so people get
 // clear answers, and send back the `version` read so nobody verifies content they have not seen.
 import type { FastifyInstance } from 'fastify';
-import type { QueueEntry, ReviewQueue, StaffList, Visit } from '@practice/shared';
+import type { QueueEntry, ReviewQueue, StaffList, VerifyVisit, Visit } from '@practice/shared';
+import { recordCheck } from '../ai/fieldCheck.ts';
 import { HttpError } from '../errors.ts';
 import { inPractice, logAccess, requireAbility, type PracticeContext, requireCheckedRegistration } from '../practice.ts';
 import { practiceParams, uuid } from './schemas.ts';
@@ -14,6 +15,12 @@ const visitParams = {
 const versionOnly = {
   type: 'object', required: ['version'], additionalProperties: false,
   properties: { version: { type: 'string', minLength: 1, maxLength: 64 } },
+} as const;
+
+const checkedFields = { type: 'array', maxItems: 2000, uniqueItems: true, items: { type: 'string', minLength: 1, maxLength: 300 } } as const;
+const verifyBody = {
+  type: 'object', required: ['version'], additionalProperties: false,
+  properties: { version: versionOnly.properties.version, checkedFields },
 } as const;
 
 const STALE = 'This visit was changed by someone else. Reload it to see the latest version.';
@@ -85,15 +92,16 @@ export async function reviewRoutes(app: FastifyInstance) {
       }),
   );
 
-  app.post<{ Params: { orgId: string; visitId: string }; Body: { version: string } }>(
+  app.post<{ Params: { orgId: string; visitId: string }; Body: VerifyVisit }>(
     '/api/practices/:orgId/visits/:visitId/verify',
-    { schema: { params: visitParams, body: versionOnly, response: { 200: visitResponse } } },
+    { schema: { params: visitParams, body: verifyBody, response: { 200: visitResponse } } },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
         const visit = await currentVisit(ctx, request.params.visitId, request.body.version);
         requireAbility(ctx, 'verify', 'Only a practitioner can verify a visit.');
         await requireCheckedRegistration(ctx);
         if (visit.status === 'verified') throw new HttpError(409, 'This visit is already verified.');
+        await recordCheck(ctx, visit.id, request.body.checkedFields);
         const r = await ctx.tx.query(
           "update visits set status = 'verified' where id = $1 and org_id = $2 and status = 'draft' and updated_at = $3::timestamptz",
           [visit.id, ctx.orgId, visit.version],

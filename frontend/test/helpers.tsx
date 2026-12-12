@@ -33,6 +33,8 @@ function defaultRoute(method: string, path: string): Reply | undefined {
   if (/\/patients\/[^/]+\/consents$/.test(path)) return { body: { current: [], history: [] } };
   if (/\/formulary$/.test(path)) return { body: { medicines: [] } };
   if (path.endsWith('/branches')) return { body: { branches: [MAIN_BRANCH] } };
+  // Reading pages with AI is off unless a test says otherwise (step 5).
+  if (path.endsWith('/scan-reading')) return { body: { available: false, reason: 'Reading pages with AI is switched off.', maxPages: 6 } };
   return undefined;
 }
 

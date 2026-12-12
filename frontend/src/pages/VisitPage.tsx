@@ -1,7 +1,7 @@
 // Add a visit (new, or an old one from a paper record), or open an existing visit to view, edit,
 // or (for practitioners) review it: verify, save and verify, or send it back with a note.
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { can, type EntryMode, type NewVisit, type PatientDetail, type PracticeMembership, type SavedVisit, type Visit, type VisitData, type VisitEdit, type VisitType, type Timeline } from '@practice/shared';
 import { ApiError, api } from '../api.ts';
@@ -12,6 +12,7 @@ import { VisitForm } from '../VisitForm.tsx';
 import { ScanViewer, pageReference, useScans } from '../scans.tsx';
 import { useMedicines } from './MedicinesPage.tsx';
 import { useBranches } from './BranchesPage.tsx';
+import { FieldCheckPanel, useAiRun, useFieldCheck } from '../aiReading.tsx';
 
 /** Passed to the page we return to after saving, so it can say what happened. */
 export interface NoticeState {
@@ -123,6 +124,11 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const [sendBackNote, setSendBackNote] = useState('');
   // Verifying a visit that may contain a name or phone number asks first (security review F3).
   const [confirmVerify, setConfirmVerify] = useState<null | 'verify' | 'save'>(null);
+  // A visit filled in by AI: every field that was read is ticked by the practitioner before verifying (step 5).
+  const location = useLocation();
+  const arrived = (location.state as NoticeState | null)?.notice;
+  const aiRun = useAiRun(orgId, existing?.aiRunId);
+  const fieldCheck = useFieldCheck(existing?.aiRunId ? (aiRun.data?.output?.data ?? undefined) : undefined, dataToSave(config, data, visitType));
 
   const historical = mode === 'historical';
   // Open branches, plus the visit's own branch if it has since closed. Shown only when there is a choice.
@@ -130,8 +136,10 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const mainBranch = branches.data?.find((b) => b.isMain)?.id ?? '';
   const isPractitioner = can(practice.roles, 'verify');
   // Only while their registration has been checked and is current (migration 014).
-  const canVerifyNow = isPractitioner && practice.registration === 'checked';
   const verified = existing?.status === 'verified';
+  const fromAi = !!existing?.aiRunId;
+  const mustTick = fromAi && !fieldCheck.allTicked;
+  const canVerifyNow = isPractitioner && practice.registration === 'checked';
   const readOnly = verified && !can(practice.roles, 'editVerified');
   const fromReview = params.get('from') === 'review';
   const backUrl = fromReview ? `/practices/${orgId}/review` : `/practices/${orgId}/patients/${patient.id}`;
@@ -202,7 +210,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           version: existing.version, visitDate, visitType, data: toSave,
           sourceText: sourceText.trim() || null, sourcePageRef: sourcePageRef.trim() || null, scanIds,
           ...(branchId && branchId !== existing.branchId ? { branchId } : {}),
-          ...(verify ? { verify: true } : {}),
+          ...(verify ? { verify: true, ...(fromAi ? { checkedFields: fieldCheck.checkedFields } : {}) } : {}),
         };
         saved = await api<SavedVisit>(`/api/practices/${orgId}/visits/${existing.id}`, { method: 'PATCH', body: edit });
       } else {
@@ -225,7 +233,9 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
 
   function verifyOnly() {
     return run(async () => {
-      const v = await api<Visit>(`/api/practices/${orgId}/visits/${existing!.id}/verify`, { method: 'POST', body: { version: existing!.version } });
+      const v = await api<Visit>(`/api/practices/${orgId}/visits/${existing!.id}/verify`, {
+        method: 'POST', body: { version: existing!.version, ...(fromAi ? { checkedFields: fieldCheck.checkedFields } : {}) },
+      });
       done(`Verified the visit on ${formatDate(v.visitDate)} (patient ${patient.code}).`);
     });
   }
@@ -260,7 +270,17 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           {' · '}entered by {nameOf(existing.enteredBy)} on {formatDate(existing.createdAt)}
           {verified && <> · verified by {nameOf(existing.verifiedBy)} on {formatDate(existing.verifiedAt)}</>}
           {' · '}form version {existing.schemaVersion}
+          {fromAi && <> · {existing.dataOrigin === 'ai_extracted_edited' ? 'filled in by AI, then edited' : 'filled in by AI'}</>}
         </p>
+      )}
+      {arrived && (
+        <div className="card" role="status">
+          <p>{arrived.message}</p>
+          {arrived.warnings.length > 0 && <ul className="warnings">{arrived.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+        </div>
+      )}
+      {fromAi && !verified && !isPractitioner && (
+        <p className="card notice" role="note">AI filled in this visit from the pages. A practitioner checks every field before verifying it.</p>
       )}
       {sentBack && (
         <div className="card notice" role="note">
@@ -347,6 +367,9 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           <VisitForm config={config} data={data} visitType={visitType} readOnly={readOnly} onChange={setData}
             medicines={medicines.data?.map((m) => m.name)} flagged={flagged} />
 
+          {fromAi && !verified && isPractitioner && (aiRun.isError ? <ErrorMessage error={aiRun.error} />
+            : aiRun.data ? <FieldCheckPanel config={config} check={fieldCheck} /> : <p>Loading what AI read…</p>)}
+
           {existing && existing.reviews.length > 0 && (
             <section className="card" aria-label="Review history">
               <h2>Review history</h2>
@@ -375,16 +398,19 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
                 </button>
               )}
               {canVerifyNow && existing && dirty && (
-                <button type="button" className="primary" disabled={busy} onClick={() => askThenVerify('save')}>Save changes and verify</button>
+                <button type="button" className="primary" disabled={busy || mustTick} onClick={() => askThenVerify('save')}>Save changes and verify</button>
               )}
               {canVerifyNow && existing && !dirty && !verified && (
-                <button type="button" className="primary" disabled={busy} onClick={() => askThenVerify('verify')}>Verify</button>
+                <button type="button" className="primary" disabled={busy || mustTick} onClick={() => askThenVerify('verify')}>Verify</button>
               )}
               {isPractitioner && existing && !dirty && !verified && !sendBackOpen && (
                 <button type="button" disabled={busy} onClick={() => setSendBackOpen(true)}>Send back with a note</button>
               )}
               <Link to={backUrl}>Cancel</Link>
             </div>
+          )}
+          {canVerifyNow && !verified && mustTick && (
+            <p className="muted">Tick every field AI filled in before verifying ({fieldCheck.remaining} left).</p>
           )}
           {isPractitioner && !canVerifyNow && existing && !verified && <RegistrationNeeded orgId={orgId} />}
           {confirmVerify && (
