@@ -25,6 +25,7 @@ import { identityRoutes } from './routes/identity.ts';
 import { accessLogRoutes } from './routes/accessLog.ts';
 import { appointmentRoutes } from './routes/appointments.ts';
 import { scanReadingRoutes } from './routes/scanReading.ts';
+import { programmeRoutes } from './routes/programmes.ts';
 import type { ScanReader } from './ai/reader.ts';
 
 export interface AppDeps {
@@ -179,6 +180,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(identityRoutes);
   app.register(accessLogRoutes);
   app.register(appointmentRoutes);
+  app.register(programmeRoutes);
   app.register(scanReadingRoutes, { reader: deps.scanReader, settings: deps.config.ai, storage: deps.storage });
   return app;
 }
