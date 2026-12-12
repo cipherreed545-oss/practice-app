@@ -10,12 +10,13 @@ import { practiceParams, uuid } from './schemas.ts';
 
 const ADMINS_ONLY = 'Only admins can change the branches of a practice.';
 
-const COLUMNS = 'id, name, is_main as "isMain", status, created_at as "createdAt"';
+const COLUMNS = 'id, name, is_main as "isMain", status, created_at as "createdAt", invoice_prefix as "invoicePrefix", gstin';
 export const branchSchema = {
-  type: 'object', additionalProperties: false, required: ['id', 'name', 'isMain', 'status', 'createdAt'],
+  type: 'object', additionalProperties: false, required: ['id', 'name', 'isMain', 'status', 'createdAt', 'invoicePrefix', 'gstin'],
   properties: {
     id: { type: 'string' }, name: { type: 'string' }, isMain: { type: 'boolean' },
     status: { type: 'string', enum: ['active', 'closed'] }, createdAt: { type: 'string', format: 'date-time' },
+    invoicePrefix: { type: ['string', 'null'] }, gstin: { type: ['string', 'null'] },
   },
 } as const;
 const nameSchema = { type: 'string', minLength: 1, maxLength: 100, pattern: '\\S' } as const;
@@ -73,7 +74,11 @@ export async function branchRoutes(app: FastifyInstance) {
         params: branchParams,
         body: {
           type: 'object', additionalProperties: false, minProperties: 1,
-          properties: { name: nameSchema, status: { type: 'string', enum: ['active', 'closed'] } },
+          properties: {
+            name: nameSchema, status: { type: 'string', enum: ['active', 'closed'] },
+            invoicePrefix: { type: 'string', pattern: '^\\s*[A-Za-z0-9]{1,3}\\s*$' },
+            gstin: { type: ['string', 'null'], maxLength: 20 },
+          },
         },
         response: { 200: branchSchema },
       },
@@ -82,8 +87,11 @@ export async function branchRoutes(app: FastifyInstance) {
       inPractice(request, request.params.orgId, async (ctx) => {
         requireAbility(ctx, 'admin', ADMINS_ONLY);
         const current = await load(ctx, request.params.branchId);
-        await ctx.tx.query('update branches set name = $3, status = $4 where id = $1 and org_id = $2',
-          [current.id, ctx.orgId, request.body.name ?? current.name, request.body.status ?? current.status]);
+        const b = request.body;
+        await ctx.tx.query(
+          'update branches set name = $3, status = $4, invoice_prefix = $5, gstin = $6 where id = $1 and org_id = $2',
+          [current.id, ctx.orgId, b.name ?? current.name, b.status ?? current.status,
+           b.invoicePrefix ?? current.invoicePrefix, b.gstin === undefined ? current.gstin : b.gstin]);
         return load(ctx, current.id);
       }),
   );
