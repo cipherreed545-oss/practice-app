@@ -12,11 +12,12 @@
 // when the request fails). A successful reading becomes a draft visit linked to its run; the database
 // marks it ai_extracted, and a practitioner must check every field before it can be verified.
 import type { FastifyInstance } from 'fastify';
-import type { AiRun, NewScanReading, ScanReadingResult, ScanReadingStatus, VisitType } from '@practice/shared';
+import type { AiAccuracy, AiFieldCheck, AiRun, FieldAccuracy, NewScanReading, ScanReadingResult, ScanReadingStatus, VisitType } from '@practice/shared';
 import type { AiSettings } from '../config.ts';
 import { HttpError, notFound } from '../errors.ts';
 import type { RecordedIdentity } from '../identifierCheck.ts';
-import { allowed, inPractice, requireAbility, requirePatient, type PracticeContext } from '../practice.ts';
+import { allowed, inPractice, logAccess, requireAbility, requirePatient, type PracticeContext } from '../practice.ts';
+import { fieldsToCheck } from '../ai/fieldCheck.ts';
 import type { Storage } from '../storage.ts';
 import { checkVisitData } from '../visitSchema.ts';
 import { ReaderError, type ScanReader } from '../ai/reader.ts';
@@ -258,12 +259,84 @@ export async function scanReadingRoutes(app: FastifyInstance, opts: { reader?: S
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
         requireAbility(ctx, 'clinical', CLINICAL_ONLY);
-        const r = await ctx.tx.query<AiRun & { output: object | null }>(
-          `select ${AI_RUN_COLUMNS}, output from ai_runs where id = $1 and org_id = $2`, [request.params.runId, ctx.orgId]);
+        const r = await ctx.tx.query<AiRun & { output: object | null; patientId: string }>(
+          `select ${AI_RUN_COLUMNS}, output, patient_id as "patientId" from ai_runs where id = $1 and org_id = $2`, [request.params.runId, ctx.orgId]);
         const row = r.rows[0];
         if (!row) throw notFound();
-        const { output, ...run } = row;
+        const { output, patientId, ...run } = row;
+        await logAccess(ctx, 'visit', { patientId, objectId: run.id });
         return { run, output };
+      }),
+  );
+
+  // The fields of a visit filled in by AI, for the practitioner to tick before verifying (step 5c).
+  app.get<{ Params: { orgId: string; visitId: string } }>(
+    '/api/practices/:orgId/visits/:visitId/ai-check',
+    {
+      schema: {
+        params: { type: 'object', required: ['orgId', 'visitId'], additionalProperties: false, properties: { orgId: uuid, visitId: uuid } },
+        response: {
+          200: {
+            type: 'object', additionalProperties: false, required: ['runId', 'version', 'fields'],
+            properties: {
+              runId: { type: 'string' }, version: { type: 'string' },
+              fields: {
+                type: 'array',
+                items: {
+                  type: 'object', additionalProperties: false, required: ['field', 'read', 'current', 'outcome'],
+                  properties: { field: { type: 'string' }, read: {}, current: {}, outcome: { type: 'string' } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    (request) =>
+      inPractice(request, request.params.orgId, async (ctx): Promise<AiFieldCheck> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
+        const visit = await loadVisit(ctx, request.params.visitId);
+        const check = await fieldsToCheck(ctx, visit.id);
+        if (!check) throw new HttpError(404, 'This visit was not filled in by AI.');
+        await logAccess(ctx, 'visit', { patientId: visit.patientId, objectId: visit.id });
+        return { runId: check.runId, version: visit.version, fields: check.fields };
+      }),
+  );
+
+  // Per field, how often what AI read was kept, changed, added or removed by the practitioner who checked it.
+  app.get<{ Params: { orgId: string } }>(
+    '/api/practices/:orgId/ai-accuracy',
+    {
+      schema: {
+        params: { type: 'object', required: ['orgId'], additionalProperties: false, properties: { orgId: uuid } },
+        response: {
+          200: {
+            type: 'object', additionalProperties: false, required: ['checkedVisits', 'fields'],
+            properties: {
+              checkedVisits: { type: 'integer' },
+              fields: {
+                type: 'array',
+                items: {
+                  type: 'object', additionalProperties: false, required: ['field', 'kept', 'changed', 'added', 'removed', 'total'],
+                  properties: {
+                    field: { type: 'string' }, kept: { type: 'integer' }, changed: { type: 'integer' }, added: { type: 'integer' },
+                    removed: { type: 'integer' }, total: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    (request) =>
+      inPractice(request, request.params.orgId, async (ctx): Promise<AiAccuracy> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
+        const n = await ctx.tx.query<{ n: number }>('select count(distinct visit_id)::int as n from ai_feedback where org_id = $1', [ctx.orgId]);
+        const r = await ctx.tx.query<FieldAccuracy>(
+          `select field, kept::int, changed::int, added::int, removed::int, total::int
+             from ai_field_accuracy where org_id = $1 order by total desc, field`, [ctx.orgId]);
+        return { checkedVisits: n.rows[0]?.n ?? 0, fields: r.rows };
       }),
   );
 }
