@@ -207,7 +207,7 @@ describe('the draft visit', () => {
 });
 
 describe('failures are logged too', () => {
-  const failedRuns = () => Number(asAdmin(`select count(*) from ai_runs where org_id = '${A}' and status = 'failed'`));
+  const failedRuns = () => Number(asAdmin(`select count(*) from ai_runs where org_id = '${A}' and patient_id = '${patient}' and status = 'failed'`));
 
   it('logs a reader error with a fixed message and makes no visit', async () => {
     const before = failedRuns();
@@ -222,7 +222,7 @@ describe('failures are logged too', () => {
     nextAnswer = () => 'I cannot read this handwriting, sorry.';
     const res = await as('a_entry').post(readings(A, patient), body([p4]));
     expect(res.statusCode).toBe(502);
-    expect(asAdmin(`select error, input_tokens is not null from ai_runs where org_id = '${A}' order by requested_at desc, id limit 1`))
+    expect(asAdmin(`select error, input_tokens is not null from ai_runs where org_id = '${A}' and patient_id = '${patient}' order by requested_at desc, id limit 1`))
       .toBe('The answer could not be read as a form.|t');
   });
 
