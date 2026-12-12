@@ -11,10 +11,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { NewVisit, SavedVisit, SentBack, Timeline, TimelineEntry, Visit, VisitData, VisitEdit, VisitReview, VisitType } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
-import { inPractice, logAccess, type PracticeContext } from '../practice.ts';
+import { allowed, inPractice, logAccess, requireAbility, requireCheckedRegistration, type PracticeContext } from '../practice.ts';
+
+const CLINICAL_ONLY = 'Visits and scans are shown to practitioners, admins and data entry only.';
 import { checkVisitData } from '../visitSchema.ts';
 import { findIdentifiers, type RecordedIdentity } from '../identifierCheck.ts';
-import { IDENTITY_ROLES } from './identity.ts';
 import { patientParams, uuid } from './schemas.ts';
 
 const EARLIEST_DATE = '1900-01-01';
@@ -29,7 +30,7 @@ const VISIT_COLUMNS = `
   v.visit_type as "visitType", v.entry_mode as "entryMode", v.status, v.schema_version as "schemaVersion",
   v.data, v.source_text as "sourceText", v.source_page_ref as "sourcePageRef", v.data_origin as "dataOrigin",
   v.entered_by as "enteredBy", v.verified_by as "verifiedBy", v.verified_at as "verifiedAt", v.created_at as "createdAt",
-  v.updated_at::text as "version", v.scan_ids as "scanIds"`;
+  v.updated_at::text as "version", v.scan_ids as "scanIds", v.branch_id as "branchId"`;
 const FROM_VISITS = 'from visits v join patients p on p.id = v.patient_id and p.org_id = v.org_id';
 
 // ---- schemas -----------------------------------------------------------------------------------
@@ -40,13 +41,14 @@ const formData = { type: 'object' } as const;
 const sourceText = { type: ['string', 'null'], maxLength: 20000 } as const;
 const sourcePageRef = { type: ['string', 'null'], maxLength: 100 } as const;
 const scanIds = { type: 'array', maxItems: 100, uniqueItems: true, items: { type: 'string', format: 'uuid' } } as const;
+const branchId = { type: 'string', format: 'uuid' } as const;
 
 export const visitResponse = {
   type: 'object',
   additionalProperties: false,
   required: ['id', 'patientId', 'patientCode', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'data',
     'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'verifiedAt', 'createdAt', 'version', 'reviews', 'scanIds',
-    'possibleIdentifiers'],
+    'branchId', 'possibleIdentifiers'],
   properties: {
     id: { type: 'string' }, patientId: { type: 'string' }, patientCode: { type: 'string' },
     visitDate: { type: 'string' }, visitType: { type: 'string' }, entryMode: { type: 'string' },
@@ -57,6 +59,7 @@ export const visitResponse = {
     verifiedAt: { type: ['string', 'null'], format: 'date-time' },
     createdAt: { type: 'string', format: 'date-time' }, version: { type: 'string' },
     scanIds: { type: 'array', items: { type: 'string' } },
+    branchId: { type: 'string' },
     possibleIdentifiers: { type: ['array', 'null'], items: { type: 'string' } },
     reviews: {
       type: 'array',
@@ -97,10 +100,10 @@ const timelineResponse = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['id', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'enteredBy', 'verifiedBy',
+        required: ['id', 'branchId', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'enteredBy', 'verifiedBy',
           'verifiedAt', 'sentBack', 'daysSincePrevious', 'complaints', 'medicines', 'scanCount'],
         properties: {
-          id: { type: 'string' }, visitDate: { type: 'string' }, visitType: { type: 'string' },
+          id: { type: 'string' }, branchId: { type: 'string' }, visitDate: { type: 'string' }, visitType: { type: 'string' },
           entryMode: { type: 'string' }, status: { type: 'string' }, schemaVersion: { type: 'string' },
           enteredBy: { type: ['string', 'null'] }, verifiedBy: { type: ['string', 'null'] },
           verifiedAt: { type: ['string', 'null'], format: 'date-time' }, sentBack: sentBackSchema,
@@ -170,7 +173,7 @@ const REVIEW_COLUMNS = `action, note, by_user as "byUser", at`;
  *  appears (security review F3). Null for data entry, decided by role alone, so that nothing in the reply
  *  depends on a name they may not read. The name and phone never leave the API. */
 async function possibleIdentifiers(ctx: PracticeContext, visit: Omit<Visit, 'reviews' | 'possibleIdentifiers'>): Promise<string[] | null> {
-  if (!(IDENTITY_ROLES as readonly string[]).includes(ctx.role)) return null;
+  if (!allowed(ctx, 'identity')) return null;
   const r = await ctx.tx.query<RecordedIdentity>(
     'select full_name as "fullName", phone from patient_identity where patient_id = $1 and org_id = $2', [visit.patientId, ctx.orgId]);
   return findIdentifiers(r.rows[0] ?? null, visit);
@@ -230,7 +233,7 @@ export async function visitRoutes(app: FastifyInstance) {
           required: ['visitDate', 'visitType', 'entryMode', 'schemaVersion', 'data'],
           properties: {
             visitDate, visitType, entryMode: { type: 'string', enum: ['new', 'historical'] },
-            schemaVersion: { type: 'string', minLength: 1, maxLength: 20 }, data: formData, sourceText, sourcePageRef, scanIds,
+            schemaVersion: { type: 'string', minLength: 1, maxLength: 20 }, data: formData, sourceText, sourcePageRef, scanIds, branchId,
           },
         },
         response: { 201: savedResponse },
@@ -240,6 +243,7 @@ export async function visitRoutes(app: FastifyInstance) {
       const body = request.body;
       checkDate(body.visitDate);
       const saved = await inPractice(request, request.params.orgId, async (ctx): Promise<SavedVisit> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const patientId = request.params.patientId;
         const code = await patientCode(ctx, patientId);
         const data = withVisitFields(body.data, {
@@ -248,10 +252,10 @@ export async function visitRoutes(app: FastifyInstance) {
         await checkVisitData(ctx.tx, body.schemaVersion, data);
         const warnings = await warningsFor(ctx, patientId, null, body.visitDate, body.visitType);
         const r = await ctx.tx.query<{ id: string }>(
-          `insert into visits(org_id, patient_id, visit_date, visit_type, entry_mode, schema_version, data, source_text, source_page_ref, scan_ids)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+          `insert into visits(org_id, patient_id, visit_date, visit_type, entry_mode, schema_version, data, source_text, source_page_ref, scan_ids, branch_id)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
           [ctx.orgId, patientId, body.visitDate, body.visitType, body.entryMode, body.schemaVersion, data,
-            body.sourceText ?? null, body.sourcePageRef ?? null, body.scanIds ?? []],
+            body.sourceText ?? null, body.sourcePageRef ?? null, body.scanIds ?? [], body.branchId ?? null],
         );
         const visit = await loadVisit(ctx, r.rows[0]!.id);
         if (visit.possibleIdentifiers?.length) warnings.push(IDENTIFIER_WARNING);
@@ -271,6 +275,7 @@ export async function visitRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const visit = await loadVisit(ctx, request.params.visitId);
         await logAccess(ctx, 'visit', { patientId: visit.patientId, objectId: visit.id });
         return visit;
@@ -289,7 +294,7 @@ export async function visitRoutes(app: FastifyInstance) {
           minProperties: 2,
           properties: {
             version: { type: 'string', minLength: 1, maxLength: 64 }, visitDate, visitType, data: formData, sourceText, sourcePageRef,
-            scanIds, verify: { type: 'boolean' },
+            scanIds, branchId, verify: { type: 'boolean' },
           },
         },
         response: { 200: savedResponse },
@@ -297,12 +302,14 @@ export async function visitRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<SavedVisit> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const body = request.body;
         const current = await loadVisit(ctx, request.params.visitId);
-        if (current.status === 'verified' && ctx.role === 'data_entry') {
+        if (current.status === 'verified' && !allowed(ctx, 'editVerified')) {
           throw new HttpError(403, 'This visit has been verified. Only a practitioner or admin can change it.');
         }
-        if (body.verify && ctx.role !== 'practitioner') throw new HttpError(403, 'Only a practitioner can verify a visit.');
+        if (body.verify && !allowed(ctx, 'verify')) throw new HttpError(403, 'Only a practitioner can verify a visit.');
+        if (body.verify) await requireCheckedRegistration(ctx);
         if (body.version !== current.version) {
           throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
         }
@@ -317,12 +324,12 @@ export async function visitRoutes(app: FastifyInstance) {
         await checkVisitData(ctx.tx, current.schemaVersion, data);
         const r = await ctx.tx.query(
           `update visits set visit_date = $3, visit_type = $4, data = $5,
-                  source_text = $6, source_page_ref = $7, scan_ids = $9
+                  source_text = $6, source_page_ref = $7, scan_ids = $9, branch_id = $10
             where id = $1 and org_id = $2 and updated_at = $8::timestamptz`,
           [current.id, ctx.orgId, date, type, data,
             'sourceText' in body ? body.sourceText : current.sourceText,
             'sourcePageRef' in body ? body.sourcePageRef : current.sourcePageRef,
-            current.version, body.scanIds ?? current.scanIds],
+            current.version, body.scanIds ?? current.scanIds, body.branchId ?? current.branchId],
         );
         if (r.rowCount !== 1) throw new HttpError(409, 'This visit was changed by someone else. Reload it to see the latest version.');
         // The database has returned a changed visit to draft. Verifying is a separate step, in the same transaction.
@@ -344,6 +351,7 @@ export async function visitRoutes(app: FastifyInstance) {
     { schema: { params: patientParams, response: { 200: timelineResponse } } },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<Timeline> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const patientId = request.params.patientId;
         const code = await patientCode(ctx, patientId);
         await logAccess(ctx, 'timeline', { patientId });
@@ -358,7 +366,7 @@ export async function visitRoutes(app: FastifyInstance) {
         let previous: string | null = null;
         const visits: TimelineEntry[] = r.rows.map((v) => {
           const entry: TimelineEntry = {
-            id: v.id, visitDate: v.visitDate, visitType: v.visitType, entryMode: v.entryMode, status: v.status,
+            id: v.id, branchId: v.branchId, visitDate: v.visitDate, visitType: v.visitType, entryMode: v.entryMode, status: v.status,
             schemaVersion: v.schemaVersion, enteredBy: v.enteredBy, verifiedBy: v.verifiedBy, verifiedAt: v.verifiedAt,
             sentBack: sentBackFrom(latestByVisit.get(v.id), v.status),
             daysSincePrevious: previous === null ? null : daysBetween(previous, v.visitDate),

@@ -22,7 +22,9 @@ test('people, identity details and consent, end to end', async ({ page }) => {
   const form = page.getByRole('form', { name: 'Add a person' });
   await form.getByLabel('Email').fill(EMAIL);
   await form.getByLabel('Name shown to colleagues').fill(NAME);
-  await form.getByLabel('Role').selectOption({ label: 'Practitioner' });
+  const roles = form.getByRole('group', { name: 'Roles (tick one or more)' });
+  await roles.getByRole('checkbox', { name: /^Data entry/ }).uncheck();
+  await roles.getByRole('checkbox', { name: /^Practitioner/ }).check();
   await form.getByRole('button', { name: 'Add person' }).click();
   await expect(page.getByRole('status')).toContainText(`Added ${NAME} as practitioner`);
   await signOut(page);
@@ -63,7 +65,7 @@ test('people, identity details and consent, end to end', async ({ page }) => {
   await page.goto(patientUrl);
   await expect(page.getByRole('row', { name: /Keeping a care record/ })).toContainText(`Given`);
   await expect(page.getByRole('row', { name: /Keeping a care record/ })).toContainText(NAME);
-  await expect(page.getByText('Names, phone numbers and addresses are shown to practitioners and admins only.')).toBeVisible();
+  await expect(page.getByText('Names, phone numbers and addresses are shown to practitioners, admins and front desk only.')).toBeVisible();
   await expect(page.getByText(PATIENT_NAME)).toHaveCount(0);
   const patientId = patientUrl.split('/patients/')[1]!;
   const direct = await apiGet(page, `/api/practices/${PRACTICE_A}/patients/${patientId}/identity`);

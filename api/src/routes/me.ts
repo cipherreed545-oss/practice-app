@@ -15,9 +15,12 @@ const meSchema = {
           type: 'array',
           items: {
             type: 'object',
-            required: ['id', 'name', 'role'],
+            required: ['id', 'name', 'roles', 'registration'],
             additionalProperties: false,
-            properties: { id: { type: 'string' }, name: { type: 'string' }, role: { type: 'string' } },
+            properties: {
+              id: { type: 'string' }, name: { type: 'string' }, roles: { type: 'array', items: { type: 'string' } },
+              registration: { type: ['string', 'null'], enum: ['checked', 'not_checked', 'expired', null] },
+            },
           },
         },
       },
@@ -31,7 +34,7 @@ export async function meRoutes(app: FastifyInstance) {
       const user = await tx.query<{ email: string | null }>('select email from users where id = current_user_id()');
       // Row-level security limits memberships to the caller's own and organizations to their practices.
       const practices = await tx.query<PracticeMembership>(
-        `select o.id, o.name, m.role
+        `select o.id, o.name, m.roles, my_registration(o.id) as registration
            from memberships m join organizations o on o.id = m.org_id
           where m.user_id = current_user_id() and m.status = 'active'
           order by o.name`,

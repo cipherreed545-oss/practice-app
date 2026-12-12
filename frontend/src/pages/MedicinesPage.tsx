@@ -2,7 +2,7 @@
 // Medicines are retired, never deleted, so old records keep making sense.
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Medicine, MedicineList, MedicinesAdded } from '@practice/shared';
+import { can, type Medicine, type MedicineList, type MedicinesAdded } from '@practice/shared';
 import { api } from '../api.ts';
 import { ErrorMessage, NotFound, useCurrentPractice } from '../ui.tsx';
 
@@ -19,7 +19,7 @@ export function MedicinesPage() {
   const { practice, loading } = useCurrentPractice();
   if (loading) return <p>Loading…</p>;
   if (!practice) return <NotFound />;
-  return <Medicines orgId={practice.id} canManage={practice.role !== 'data_entry'} />;
+  return <Medicines orgId={practice.id} canManage={can(practice.roles, 'manageMedicines')} />;
 }
 
 function Medicines({ orgId, canManage }: { orgId: string; canManage: boolean }) {

@@ -4,10 +4,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { Medicine, MedicineList, MedicinesAdded } from '@practice/shared';
 import { HttpError } from '../errors.ts';
-import { inPractice, requireRole, type PracticeContext } from '../practice.ts';
+import { inPractice, requireAbility, type PracticeContext } from '../practice.ts';
 import { practiceParams } from './schemas.ts';
 
-const MANAGERS = ['admin', 'practitioner'] as const;
 const NOT_ALLOWED = 'Only admins and practitioners can change the medicine list.';
 const MAX_NAME = 120;
 
@@ -68,7 +67,7 @@ export async function formularyRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<MedicinesAdded> => {
-        requireRole(ctx, MANAGERS, NOT_ALLOWED);
+        requireAbility(ctx, 'manageMedicines', NOT_ALLOWED);
         const names = request.body.names.map(cleanName).filter(Boolean);
         if (names.length === 0) throw new HttpError(400, 'Write at least one medicine name.');
         const tooLong = names.find((n) => n.length > MAX_NAME);
@@ -99,7 +98,7 @@ export async function formularyRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
-        requireRole(ctx, MANAGERS, NOT_ALLOWED);
+        requireAbility(ctx, 'manageMedicines', NOT_ALLOWED);
         const current = await find(ctx, request.body.name);
         if (!current) throw new HttpError(404, 'This medicine is not on the list.');
         const newName = request.body.newName === undefined ? current.name : cleanName(request.body.newName);

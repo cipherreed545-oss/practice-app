@@ -138,6 +138,14 @@
        ]
       },
       {
+       "id": "score",
+       "label": "Score (0 none, 10 worst)",
+       "type": "number",
+       "min": 0,
+       "max": 10,
+       "whole": true
+      },
+      {
        "id": "trend",
        "label": "Since last visit",
        "type": "select",
@@ -1049,6 +1057,12 @@
      "id": "diagnosis",
      "label": "Diagnosis",
      "type": "textarea"
+    },
+    {
+     "id": "diagnosis_codes",
+     "label": "Diagnosis codes",
+     "type": "term",
+     "term_kind": "diagnosis"
     }
    ]
   },

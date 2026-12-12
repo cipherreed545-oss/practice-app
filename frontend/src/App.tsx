@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { signOut } from './auth.ts';
-import { ROLE_LABELS, useMe, useToken, useWaitingCount } from './session.ts';
+import { can, roleList } from '@practice/shared';
+import { useMe, useToken, useWaitingCount } from './session.ts';
 import { ChoosePracticePage } from './pages/ChoosePracticePage.tsx';
 import { PatientPage } from './pages/PatientPage.tsx';
 import { PatientsPage } from './pages/PatientsPage.tsx';
@@ -12,6 +13,8 @@ import { ReviewQueuePage } from './pages/ReviewQueuePage.tsx';
 import { PeoplePage } from './pages/PeoplePage.tsx';
 import { MedicinesPage } from './pages/MedicinesPage.tsx';
 import { AccessLogPage } from './pages/AccessLogPage.tsx';
+import { BranchesPage } from './pages/BranchesPage.tsx';
+import { RegistrationPage } from './pages/RegistrationPage.tsx';
 import { NotFound } from './ui.tsx';
 import { useIdleSignOut } from './idle.ts';
 
@@ -28,6 +31,8 @@ export function App() {
       <Route path="/practices/:orgId/review" element={<SignedIn><ReviewQueuePage /></SignedIn>} />
       <Route path="/practices/:orgId/people" element={<SignedIn><PeoplePage /></SignedIn>} />
       <Route path="/practices/:orgId/medicines" element={<SignedIn><MedicinesPage /></SignedIn>} />
+      <Route path="/practices/:orgId/branches" element={<SignedIn><BranchesPage /></SignedIn>} />
+      <Route path="/practices/:orgId/registration" element={<SignedIn><RegistrationPage /></SignedIn>} />
       <Route path="/practices/:orgId/access-log" element={<SignedIn><AccessLogPage /></SignedIn>} />
       <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
     </Routes>
@@ -65,7 +70,7 @@ function Header() {
   const navigate = useNavigate();
   const practice = me.data?.practices.find((p) => p.id === orgId);
   const manyPractices = (me.data?.practices.length ?? 0) > 1;
-  const waiting = useWaitingCount(practice?.id, practice?.role);
+  const waiting = useWaitingCount(practice?.id, practice?.roles);
 
   return (
     <header className="top">
@@ -74,7 +79,7 @@ function Header() {
       </Link>
       {practice && (
         <span>
-          {practice.name} · {ROLE_LABELS[practice.role]}
+          {practice.name} · {roleList(practice.roles)}
           {manyPractices && <> · <Link to="/">Change practice</Link></>}
         </span>
       )}
@@ -82,8 +87,10 @@ function Header() {
         <Link to={`/practices/${practice.id}/review`}>Review queue ({waiting.data})</Link>
       )}
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
-      {practice?.role === 'admin' && <Link to={`/practices/${practice.id}/people`}>People</Link>}
-      {practice?.role === 'admin' && <Link to={`/practices/${practice.id}/access-log`}>Access log</Link>}
+      {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/people`}>People</Link>}
+      {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/branches`}>Branches</Link>}
+      {practice && (can(practice.roles, 'verify') || can(practice.roles, 'admin')) && <Link to={`/practices/${practice.id}/registration`}>Registration</Link>}
+      {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/access-log`}>Access log</Link>}
       <span className="spacer" />
       {me.data?.email && <span className="muted">{me.data.email}</span>}
       <button

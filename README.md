@@ -24,7 +24,7 @@ Phase 2 (core app) is built. Its "Done when" is proven by a browser test (`make 
 | `PATCH /api/practices/:orgId/visits/:visitId` | Edit a visit. Refused if someone else saved it in between, or if data entry edits a verified visit |
 | `GET /api/practices/:orgId/patients/:patientId/timeline` | The patient's visits oldest first, with days between visits, complaints, medicines, verification and any send-back note |
 | `GET /api/practices/:orgId/review-queue` | Drafts waiting for review, by patient, oldest first (practitioners and admins) |
-| `POST /api/practices/:orgId/visits/:visitId/verify` | Verify, sending the `version` read (practitioners only) |
+| `POST /api/practices/:orgId/visits/:visitId/verify` | Verify, sending the `version` read (practitioners only, while their registration is checked and current) |
 | `POST /api/practices/:orgId/visits/:visitId/send-back` | Keep a draft and send it back with a note (practitioners only) |
 | `GET /api/practices/:orgId/staff` | Display names of the people in the practice |
 
@@ -49,13 +49,13 @@ Phase 4 (scans) is built. Its "Done when" is proven by a browser test (`e2e/scan
 - Screens: "Scanned pages" on the patient page (upload many pages at once in name order, thumbnails, identity pages, rotate, withdraw); a page viewer beside the form during historical entry and review (zoom, fit to width, rotate, previous and next page, "This page belongs to this visit", page reference filled in from the linked pages).
 
 Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.ts`): an admin adds a practitioner, who records a patient's identity details and consent; data entry sees the consent but never the name; the admin removes the practitioner, who is locked out at once; practice B sees none of it.
-- People (admins only): "People" page to add a person (email, display name, role), change roles and names, and remove people (they lose access at once; their names stay on history; if they have no practice left, their sign-in account is turned off too, and re-inviting turns it back on). At least one admin always remains. On this computer, invited people appear in the dummy-user sign-in list; in AWS, Cognito will email them a temporary password (Phase 7).
+- People (admins only): "People" page to add a person (email, display name, one or more roles), change roles and names, and remove people (they lose access at once; their names stay on history; if they have no practice left, their sign-in account is turned off too, and re-inviting turns it back on). At least one admin always remains. On this computer, invited people appear in the dummy-user sign-in list; in AWS, Cognito will email them a temporary password (Phase 7).
 
 | Endpoint | What it does |
 |---|---|
 | `GET /api/practices/:orgId/members` | Everyone who is or was in the practice, with emails (admins only) |
-| `POST /api/practices/:orgId/members` | Add a person: `{"email", "displayName", "role"}` |
-| `PATCH /api/practices/:orgId/members/:userId` | Change role or display name |
+| `POST /api/practices/:orgId/members` | Add a person: `{"email", "displayName", "roles": [...]}` |
+| `PATCH /api/practices/:orgId/members/:userId` | Change roles (`{"roles": [...]}`) or display name |
 | `POST /api/practices/:orgId/members/:userId/remove` | Remove a person (kept as removed, never deleted) |
 
 - Medicine list: "Medicines" page (everyone can see it; admins and practitioners add one or paste many, rename, retire, restore). The visit form's Medicine box suggests these names; other names can still be typed for old records.
@@ -66,6 +66,12 @@ Phase 5 (admin) is built, proven end to end by a browser test (`e2e/admin.spec.t
 | `GET /api/practices/:orgId/formulary?includeRetired=` | The practice's medicine list |
 | `POST /api/practices/:orgId/formulary` | Add names: `{"names": ["...", "..."]}` (repeats are skipped) |
 | `PATCH /api/practices/:orgId/formulary` | Rename, retire or restore: `{"name", "newName"?, "active"?}` |
+| `GET /api/practices/:orgId/branches` | The practice's branches, main branch first (everyone in the practice) |
+| `POST /api/practices/:orgId/branches` | Add a branch: `{"name"}` (admins only) |
+| `PATCH /api/practices/:orgId/branches/:branchId` | Rename, close or reopen: `{"name"?, "status"?}` (admins only; the main branch stays open) |
+| `GET /api/terminology/diagnosis?q=` or `?codes=` | Diagnosis codes from the shared vocabulary: up to 20 offered codes matching a name, synonym or code, or the names of given codes (anyone signed in) |
+| `GET /api/practices/:orgId/registrations` | Practitioner registrations with their status (`checked`, `not_checked`, `expired`): everyone's for admins, your own for anyone else |
+| `PUT /api/practices/:orgId/registrations/:userId` | Enter or renew a registration: `{"council", "registrationNumber", "validUntil"}` (admins, or practitioners for themselves). Changing any detail needs a new check |
 
 - Identity details: name, phone and address on the patient page, and "Find by name" on the patients page, for practitioners and admins only. The patient list marks patients with no identity details yet. Data entry never receives these from any endpoint (tested across the whole API).
 
@@ -155,6 +161,8 @@ Options are saved as codes, for example `{"code": "follow_up", "label_en": "Foll
 2. `make build` and commit the generated files, including `generated/versions/<version>/`.
 3. Bump `version` in the config for any change that affects saved records. Register the new schema with the generated `seed_schema_version.sql`. Old visits keep the version they were saved under.
 4. When a version is ready for real records, run `make release-form` and commit. A released version is frozen, and `make check` refuses any later config that removes or changes its sections, fields or option codes.
+
+Number fields may say `"whole": true` (whole numbers only, such as the 0 to 10 complaint score). A `term` field holds codes from the shared vocabulary (the `terminology` table) and must sit where the database checks them: today only `assessment.diagnosis_codes`, with `"term_kind": "diagnosis"` (migration 015).
 
 Version 2.0 is not released yet: its option lists and Marathi labels are drafts waiting for practitioner review.
 

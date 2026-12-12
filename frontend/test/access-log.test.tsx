@@ -6,8 +6,8 @@ import type { AccessLog, MeResponse } from '@practice/shared';
 import { A, STAFF, fakeApi, renderAt, signedIn } from './helpers.tsx';
 
 const ADMIN = 'a1000000-0000-0000-0000-000000000001';
-const meAdmin: MeResponse = { userId: ADMIN, email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', role: 'admin' }] };
-const mePract: MeResponse = { userId: STAFF[0]!.userId, email: 'p@example.test', practices: [{ id: A, name: 'Practice A (dummy)', role: 'practitioner' }] };
+const meAdmin: MeResponse = { userId: ADMIN, email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'], registration: null }] };
+const mePract: MeResponse = { userId: STAFF[0]!.userId, email: 'p@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['practitioner'], registration: 'checked' }] };
 const PID = 'a2000000-0000-0000-0000-000000000001';
 const logApi = `/api/practices/${A}/access-log`;
 const log: AccessLog = {

@@ -1,5 +1,5 @@
 // Small shared pieces of the interface.
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import type { PracticeMembership } from '@practice/shared';
 import { ApiError } from './api.ts';
 import { useMe } from './session.ts';
@@ -58,4 +58,14 @@ export function formatDate(value: string | null): string {
   if (value.length > 10) return new Date(value).toLocaleDateString('en-IN', opts);
   const [y, m, d] = value.split('-').map(Number);
   return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' });
+}
+
+/** Shown to a practitioner whose registration is not checked or has expired, where Verify would be. */
+export function RegistrationNeeded({ orgId }: { orgId: string }) {
+  return (
+    <p className="card notice" role="note">
+      You can verify visits once your registration has been checked and while it is current.{' '}
+      <Link to={`/practices/${orgId}/registration`}>Enter or renew it on the Registration page</Link>.
+    </p>
+  );
 }

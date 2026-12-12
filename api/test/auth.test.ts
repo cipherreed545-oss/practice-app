@@ -17,7 +17,7 @@ describe('Cognito-style tokens', () => {
     expect(res.json()).toEqual({
       userId: user('a_entry'),
       email: 'a.entry@example.test',
-      practices: [{ id: DEV_PRACTICES.A, name: 'Practice A (dummy)', role: 'data_entry' }],
+      practices: [{ id: DEV_PRACTICES.A, name: 'Practice A (dummy)', roles: ['data_entry'], registration: null }],
     });
   });
 
@@ -93,7 +93,7 @@ describe('development login', () => {
   it('gives a token that works for the chosen dummy user', async () => {
     const res = await t.app.inject({ method: 'GET', url: '/api/me', headers: bearer(await t.login('b_pract')) });
     expect(res.statusCode).toBe(200);
-    expect(res.json().practices).toEqual([{ id: DEV_PRACTICES.B, name: 'Practice B (dummy)', role: 'practitioner' }]);
+    expect(res.json().practices).toEqual([{ id: DEV_PRACTICES.B, name: 'Practice B (dummy)', roles: ['practitioner'], registration: 'checked' }]);
   });
 
   it('shows no practices to a signed-in user without one', async () => {

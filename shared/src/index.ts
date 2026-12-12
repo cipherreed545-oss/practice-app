@@ -1,10 +1,40 @@
 // Types and constants shared by the API and the web app.
-export type Role = 'admin' | 'practitioner' | 'data_entry';
+import type { Role } from './roles.ts';
+
+export * from './roles.ts';
 
 export interface PracticeMembership {
   id: string;
   name: string;
-  role: Role;
+  /** Every role the person holds in this practice (at least one). */
+  roles: Role[];
+  /** The person's own practitioner registration here: null when none has been entered. */
+  registration: RegistrationStatus | null;
+}
+
+/** checked: the platform owner checked it and it has not expired, so the person may verify visits. */
+export type RegistrationStatus = 'checked' | 'not_checked' | 'expired';
+
+/** A practitioner's registration with their council, as entered in a practice. */
+export interface Registration {
+  userId: string;
+  council: string;
+  registrationNumber: string;
+  /** YYYY-MM-DD, the last day it is valid. */
+  validUntil: string;
+  status: RegistrationStatus;
+  checkedAt: string | null;
+  updatedAt: string;
+}
+
+export interface RegistrationList {
+  registrations: Registration[];
+}
+
+export interface RegistrationInput {
+  council: string;
+  registrationNumber: string;
+  validUntil: string;
 }
 
 export interface MeResponse {
@@ -103,6 +133,8 @@ export interface Visit {
   reviews: VisitReview[];
   /** Scanned pages that belong to this visit. */
   scanIds: string[];
+  /** The branch of the practice where the visit took place. */
+  branchId: string;
   /**
    * Practitioners and admins only: places whose text contains the patient's recorded name or phone number,
    * such as "complaints.notes" or "source_text". Always null for data entry operators.
@@ -136,6 +168,8 @@ export interface NewVisit {
   sourceText?: string | null;
   sourcePageRef?: string | null;
   scanIds?: string[];
+  /** Where the visit took place. Left out: the practice's main branch. */
+  branchId?: string;
 }
 
 export interface VisitEdit {
@@ -146,6 +180,8 @@ export interface VisitEdit {
   sourceText?: string | null;
   sourcePageRef?: string | null;
   scanIds?: string[];
+  /** Move the visit to another open branch. A verified visit then goes back to draft. */
+  branchId?: string;
   /** Practitioners only: save the changes and verify the result, in one step. */
   verify?: boolean;
 }
@@ -158,6 +194,7 @@ export interface SavedVisit {
 
 export interface TimelineEntry {
   id: string;
+  branchId: string;
   visitDate: string;
   visitType: VisitType;
   entryMode: EntryMode;
@@ -239,7 +276,7 @@ export interface Member {
   userId: string;
   displayName: string | null;
   email: string | null;
-  role: Role;
+  roles: Role[];
   status: 'active' | 'removed';
   updatedAt: string;
 }
@@ -251,7 +288,7 @@ export interface MemberList {
 export interface NewMember {
   email: string;
   displayName: string;
-  role: Role;
+  roles: Role[];
 }
 
 /** Development only: everyone who can use the "Choose a dummy user" sign-in. */
@@ -282,6 +319,24 @@ export interface AccessLog {
 
 export { CONSENT_NOTICES, CURRENT_NOTICES, type ConsentNotice } from './consentNotices.ts';
 /** One medicine on a practice's list (formulary). Retired medicines stay for old records. */
+/** A place the practice works from. Every practice has one main branch; others are closed, never deleted. */
+export interface Branch {
+  id: string;
+  name: string;
+  isMain: boolean;
+  status: 'active' | 'closed';
+  createdAt: string;
+}
+
+export interface BranchList {
+  branches: Branch[];
+}
+
+export interface BranchEdit {
+  name?: string;
+  status?: 'active' | 'closed';
+}
+
 export interface Medicine {
   name: string;
   active: boolean;
@@ -299,3 +354,16 @@ export interface MedicinesAdded {
 }
 
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';
+
+/** A code from the shared vocabulary, such as a diagnosis code (migration 015). */
+export interface Term {
+  code: string;
+  labelEn: string;
+  labelMr: string | null;
+  /** False once it is no longer offered; records that already have it keep it. */
+  active: boolean;
+}
+
+export interface TermList {
+  terms: Term[];
+}

@@ -2,17 +2,17 @@
 // so a patient's history is checked in order.
 import { Link, useLocation } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { QueueEntry, ReviewQueue } from '@practice/shared';
+import { can, type QueueEntry, type ReviewQueue } from '@practice/shared';
 import { api } from '../api.ts';
 import { useNames } from '../session.ts';
-import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
+import { ErrorMessage, NotFound, RegistrationNeeded, formatDate, useCurrentPractice } from '../ui.tsx';
 import { Notice } from './PatientPage.tsx';
 
 export function ReviewQueuePage() {
   const { practice, loading } = useCurrentPractice();
   if (loading) return <p>Loading…</p>;
   if (!practice) return <NotFound />;
-  if (practice.role === 'data_entry') {
+  if (!can(practice.roles, 'reviewQueue')) {
     return (
       <main className="narrow">
         <h1>Review queue</h1>
@@ -20,10 +20,10 @@ export function ReviewQueuePage() {
       </main>
     );
   }
-  return <Queue orgId={practice.id} canVerify={practice.role === 'practitioner'} />;
+  return <Queue orgId={practice.id} canVerify={can(practice.roles, 'verify')} registered={practice.registration === 'checked'} />;
 }
 
-function Queue({ orgId, canVerify }: { orgId: string; canVerify: boolean }) {
+function Queue({ orgId, canVerify, registered }: { orgId: string; canVerify: boolean; registered: boolean }) {
   const location = useLocation();
   const nameOf = useNames(orgId);
   const q = useInfiniteQuery({
@@ -52,6 +52,7 @@ function Queue({ orgId, canVerify }: { orgId: string; canVerify: boolean }) {
         {waiting === 0 ? 'Nothing is waiting for review.' : `${waiting} ${waiting === 1 ? 'visit is' : 'visits are'} waiting for review.`}
         {!canVerify && ' Only practitioners can verify.'}
       </p>
+      {canVerify && !registered && <RegistrationNeeded orgId={orgId} />}
       {groups.map((g) => (
         <section key={g.patientId} className="card" aria-label={`Patient ${g.code}`}>
           <h2><Link to={`/practices/${orgId}/patients/${g.patientId}`}>Patient {g.code}</Link></h2>

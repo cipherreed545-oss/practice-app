@@ -1,5 +1,6 @@
 import { Link, Navigate } from 'react-router';
-import { ROLE_LABELS, useMe } from '../session.ts';
+import { roleList } from '@practice/shared';
+import { useMe } from '../session.ts';
 import { ErrorMessage } from '../ui.tsx';
 
 export function ChoosePracticePage() {
@@ -20,7 +21,7 @@ export function ChoosePracticePage() {
           {practices.map((p) => (
             <li key={p.id}>
               <Link className="button" to={`/practices/${p.id}/patients`}>
-                {p.name} <span className="muted">({ROLE_LABELS[p.role]})</span>
+                {p.name} <span className="muted">({roleList(p.roles)})</span>
               </Link>
             </li>
           ))}

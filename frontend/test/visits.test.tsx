@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Timeline, Visit } from '@practice/shared';
 import { dataToSave, tidy, configFor, CURRENT_VERSION } from '../src/formConfig.ts';
-import { A, fakeApi, meA, renderAt, signedIn } from './helpers.tsx';
+import { A, fakeApi, meA, renderAt, signedIn, MAIN_BRANCH } from './helpers.tsx';
 
 const PID = 'a2000000-0000-0000-0000-000000000001';
 const patientUrl = `/api/practices/${A}/patients/${PID}`;
@@ -16,16 +16,16 @@ function visit(over: Partial<Visit> = {}): Visit {
     visitType: 'first_visit', entryMode: 'historical', status: 'draft', schemaVersion: '2.0',
     data: { complaints: { items: [{ complaint: 'cough', severity: 'moderate' }] }, prescription: { items: [{ medicine: 'Dummy churna', frequency: 'twice_daily' }] } },
     sourceText: 'Dummy text', sourcePageRef: 'File 1, page 3', dataOrigin: 'manual', enteredBy: meA.userId, verifiedBy: null, verifiedAt: null,
-    createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], possibleIdentifiers: [], ...over,
+    createdAt: '2026-01-05T10:00:00Z', version: 'v1', reviews: [], scanIds: [], branchId: MAIN_BRANCH.id, possibleIdentifiers: [], ...over,
   };
 }
 
 const timeline: Timeline = {
   patient: { id: PID, code: 'P001' },
   visits: [
-    { id: 'v1', visitDate: '2020-01-10', visitType: 'first_visit', entryMode: 'historical', status: 'verified', schemaVersion: '2.0',
+    { id: 'v1', branchId: MAIN_BRANCH.id, visitDate: '2020-01-10', visitType: 'first_visit', entryMode: 'historical', status: 'verified', schemaVersion: '2.0',
       enteredBy: meA.userId, verifiedBy: 'x', verifiedAt: '2020-01-12T10:00:00Z', sentBack: null, daysSincePrevious: null, complaints: ['cough'], medicines: ['Dummy churna'], scanCount: 0 },
-    { id: 'v2', visitDate: '2020-03-02', visitType: 'follow_up', entryMode: 'historical', status: 'draft', schemaVersion: '2.0',
+    { id: 'v2', branchId: MAIN_BRANCH.id, visitDate: '2020-03-02', visitType: 'follow_up', entryMode: 'historical', status: 'draft', schemaVersion: '2.0',
       enteredBy: 'someone-else', verifiedBy: null, verifiedAt: null, sentBack: null, daysSincePrevious: 52, complaints: ['cough less'], medicines: [], scanCount: 0 },
   ],
 };
@@ -65,7 +65,7 @@ describe('adding an old visit from paper', () => {
       [`GET ${patientUrl}`]: { body: { ...patient, visitCount: 0 } },
       [`GET ${patientUrl}/timeline`]: { body: timeline },
       [`POST ${patientUrl}/visits`]: { status: 201, body: { visit: visit({ visitDate: '2019-12-01', visitType: 'follow_up' }), warnings: ["This follow-up is dated before the patient's first visit (2020-01-10). Check the date."] }, ...postReply },
-      'GET /api/practices/a0000000-0000-0000-0000-00000000000a/visits/v2': { body: visit({ id: 'v2', visitDate: '2020-03-02', visitType: 'follow_up' }) },
+      'GET /api/practices/a0000000-0000-0000-0000-00000000000a/visits/v2': { body: visit({ id: 'v2', branchId: MAIN_BRANCH.id, visitDate: '2020-03-02', visitType: 'follow_up' }) },
     });
   }
 
@@ -82,6 +82,9 @@ describe('adding an old visit from paper', () => {
     const complaint = within(screen.getByRole('group', { name: 'Complaints 1' }));
     await userEvent.type(complaint.getByLabelText('Complaint'), 'cold');
     await userEvent.selectOptions(complaint.getByLabelText('Severity'), 'Mild · सौम्य');
+    const score = complaint.getByLabelText('Score (0 none, 10 worst)');   // on follow-ups too
+    expect(score).toHaveAttribute('step', '1');
+    await userEvent.type(score, '4');
     await userEvent.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     expect(await screen.findByText(/Saved the visit on 1 Dec 2019 as a draft/)).toBeInTheDocument();
@@ -89,7 +92,7 @@ describe('adding an old visit from paper', () => {
     const post = calls.find((c) => c.method === 'POST')!;
     expect(post.body).toEqual({
       visitDate: '2019-12-01', visitType: 'follow_up', entryMode: 'historical', schemaVersion: CURRENT_VERSION,
-      data: { complaints: { items: [{ complaint: 'cold', severity: 'mild' }] } },
+      data: { complaints: { items: [{ complaint: 'cold', severity: 'mild', score: 4 }] } },
       sourceText: '[name] c/o cold', sourcePageRef: 'File 1, page 5', scanIds: [],
     });
   });

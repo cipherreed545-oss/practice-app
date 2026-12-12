@@ -61,8 +61,21 @@ def test_setup_migrate_create_practice_and_check(rds_like):
     org = r.stdout.strip().rsplit(" ", 1)[-1]
     uuid.UUID(org)
     role = _psql(f"begin; set local role practice_app; select set_config('app.user_id', '{admin_id}', true) as _x \\gset\n"
-                 f"select my_role('{org}'); commit;", db=DB).stdout.strip()
+                 f"select array_to_string(my_roles('{org}'), ','); commit;", db=DB).stdout.strip()
     assert role == "admin"
+
+    # The first admin is also a practitioner here; the platform owner checks their registration.
+    _psql(f"begin; set local role practice_app; select set_config('app.user_id', '{admin_id}', true) as _x \\gset\n"
+          f"select set_member_roles('{org}', '{admin_id}', '{{admin,practitioner}}');\n"
+          f"insert into practitioner_registrations(org_id, user_id, council, registration_number, valid_until) "
+          f"values ('{org}', '{admin_id}', 'Dummy council', 'DMY-1', '2099-01-01'); commit;", db=DB)
+    r = run("registrations")
+    assert r.returncode == 0, r.stderr
+    assert f"{org} {admin_id} | first.admin@example.test | Dummy council | DMY-1 | valid until 2099-01-01" in r.stdout
+    assert run("check-registration", org, admin_id, "DMY-2", "2099-01-01", "Looked up (dummy)").returncode != 0
+    r = run("check-registration", org, admin_id, "DMY-1", "2099-01-01", "Looked up on the council site (dummy)")
+    assert r.returncode == 0, r.stderr
+    assert run("registrations").stdout.strip().endswith("none")
 
     r = run("check")
     assert r.returncode == 0, r.stderr

@@ -44,7 +44,7 @@ def test_new_role_reads_nothing(probe, table):
 
 @pytest.mark.parametrize("table,sql", [
     ("users", "insert into users(id, email) values (gen_random_uuid(), 'probe@example.test');"),
-    ("memberships", f"insert into memberships values ('{USERS['nobody'][0]}', '{ORG_A}', 'admin');"),
+    ("memberships", f"insert into memberships(user_id, org_id, roles) values ('{USERS['nobody'][0]}', '{ORG_A}', '{{admin}}');"),
     ("practice_staff", f"insert into practice_staff values ('{ORG_A}', '{USERS['nobody'][0]}', 'Probe');"),
     ("access_log", f"insert into access_log(org_id, user_id, kind) values ('{ORG_A}', '{USERS['a_admin'][0]}', 'patient');"),
     ("visit_reviews", f"insert into visit_reviews(org_id, visit_id, action) values ('{ORG_A}', '{VIS['A_draft']}', 'verified');"),
@@ -57,7 +57,7 @@ def test_new_role_cannot_add_rows(probe, table, sql):
 
 @pytest.mark.parametrize("table,sql", [
     ("users", "update users set email = email;"),
-    ("memberships", "update memberships set role = 'admin';"),
+    ("memberships", "update memberships set roles = '{admin}';"),
     ("practice_staff", "update practice_staff set display_name = 'Changed';"),
 ])
 def test_new_role_cannot_change_rows(probe, table, sql):

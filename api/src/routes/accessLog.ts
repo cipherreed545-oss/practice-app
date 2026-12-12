@@ -2,7 +2,7 @@
 // Viewing the log is itself logged.
 import type { FastifyInstance } from 'fastify';
 import type { AccessLog, AccessLogEntry } from '@practice/shared';
-import { inPractice, logAccess, requireRole } from '../practice.ts';
+import { inPractice, logAccess, requireAbility } from '../practice.ts';
 import { practiceParams, uuid } from './schemas.ts';
 
 export async function accessLogRoutes(app: FastifyInstance) {
@@ -39,7 +39,7 @@ export async function accessLogRoutes(app: FastifyInstance) {
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<AccessLog> => {
-        requireRole(ctx, ['admin'], 'Only admins can see the access log.');
+        requireAbility(ctx, 'admin', 'Only admins can see the access log.');
         const limit = request.query.limit ?? 100;
         const r = await ctx.tx.query<AccessLogEntry>(
           `select a.id::int, a.at, a.user_id as "userId", a.kind, a.patient_id as "patientId", p.code as "patientCode",

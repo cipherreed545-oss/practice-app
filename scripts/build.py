@@ -37,7 +37,11 @@ RELEASED = "RELEASED"
 CODE = re.compile(r"^[a-z][a-z0-9_]*$")
 VISIT_TYPES = {"first_visit", "follow_up"}
 
-FIELD_TYPES = {"text", "textarea", "number", "date", "select", "multi", "rows"}
+FIELD_TYPES = {"text", "textarea", "number", "date", "select", "multi", "rows", "term"}
+# Codes from the shared vocabulary (terminology table). The database checks them at these places only
+# (migration 015), so a term field must sit exactly here.
+TERM_PLACES = {"diagnosis": "assessment.diagnosis_codes"}
+TERM_CODE = "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
 
 
 def validate_config(c):
@@ -72,6 +76,10 @@ def validate_config(c):
                 errs.extend(check_options(o, w))
         if t == "number" and "min" in f and "max" in f and f["min"] > f["max"]:
             errs.append(f"{w}: min is greater than max")
+        if t == "term" and TERM_PLACES.get(f.get("term_kind")) != w:
+            errs.append(f"{w}: a term field needs a term_kind the database checks here ({TERM_PLACES})")
+        if "whole" in f and (t != "number" or f["whole"] is not True):
+            errs.append(f"{w}: whole may only be true, on a number")
         if t == "rows":
             cols = f.get("cols") or []
             if not cols:
@@ -147,10 +155,13 @@ def prop(f):
     if t == "select":
         d.update(type="string", enum=codes_of(f)) if req else d.update(
             type=["string", "null"], enum=codes_of(f) + [None])
+    elif t == "term":
+        d.update(type="array", items={"type": "string", "pattern": TERM_CODE}, uniqueItems=True, maxItems=10)
     elif t == "multi":
         d.update(type="array", items={"enum": codes_of(f)}, uniqueItems=True)
     elif t == "number":
-        d.update(type="number" if req else ["number", "null"])
+        kind = "integer" if f.get("whole") else "number"   # whole numbers only, such as a 0 to 10 score
+        d.update(type=kind if req else [kind, "null"])
         if "min" in f:
             d["minimum"] = f["min"]
         if "max" in f:

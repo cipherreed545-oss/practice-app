@@ -9,7 +9,9 @@ import type { FastifyInstance } from 'fastify';
 import type { Scan, ScanList } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
 import { MAX_IMAGE_BYTES, cleanImage } from '../images.ts';
-import { inPractice, logAccess, requirePatient, type PracticeContext } from '../practice.ts';
+import { allowed, inPractice, logAccess, requireAbility, requirePatient, type PracticeContext } from '../practice.ts';
+
+const CLINICAL_ONLY = 'Visits and scans are shown to practitioners, admins and data entry only.';
 import type { Storage } from '../storage.ts';
 import { patientParams, uuid } from './schemas.ts';
 
@@ -43,7 +45,6 @@ async function loadScan(ctx: PracticeContext, scanId: string): Promise<Scan> {
   return scan;
 }
 
-const CAN_SEE_IDENTITY = ['admin', 'practitioner'];
 
 export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage }) {
   const { storage } = opts;
@@ -69,6 +70,7 @@ export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage 
       if (!Buffer.isBuffer(request.body)) throw new HttpError(415, 'Upload a JPEG, PNG or WebP image of one page.');
       const image = await cleanImage(request.body);   // heavy work, before the database transaction
       const scan = await inPractice(request, request.params.orgId, async (ctx) => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const patientId = request.params.patientId;
         await requirePatient(ctx, patientId);
         const dup = await ctx.tx.query<{ page: number | null }>(
@@ -105,6 +107,7 @@ export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage 
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<ScanList> => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         await requirePatient(ctx, request.params.patientId);
         const r = await ctx.tx.query<Scan>(
           `select ${SCAN_COLUMNS} from scans s
@@ -122,13 +125,14 @@ export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage 
     { schema: { params: scanParams } },
     async (request, reply) => {
       const found = await inPractice(request, request.params.orgId, async (ctx) => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const r = await ctx.tx.query<{ key: string; type: string; identity: boolean; patientId: string }>(
           'select object_key as key, content_type as type, is_identity_page as identity, patient_id as "patientId" from scans where id = $1 and org_id = $2',
           [request.params.scanId, ctx.orgId],
         );
         const row = r.rows[0];
         if (!row) throw notFound();
-        if (row.identity && !CAN_SEE_IDENTITY.includes(ctx.role)) {
+        if (row.identity && !allowed(ctx, 'restoreScans')) {
           throw new HttpError(403, 'Identity pages can be opened by practitioners and admins only.');
         }
         await logAccess(ctx, 'scan_image', { patientId: row.patientId, objectId: request.params.scanId });
@@ -163,9 +167,10 @@ export async function scanRoutes(app: FastifyInstance, opts: { storage: Storage 
     },
     (request) =>
       inPractice(request, request.params.orgId, async (ctx) => {
+        requireAbility(ctx, 'clinical', CLINICAL_ONLY);
         const current = await loadScan(ctx, request.params.scanId);
         const b = request.body;
-        const canDecide = CAN_SEE_IDENTITY.includes(ctx.role);
+        const canDecide = allowed(ctx, 'restoreScans');
         if (current.isIdentityPage && b.isIdentityPage === false && !canDecide) {
           throw new HttpError(403, 'Only a practitioner or admin can unmark an identity page.');
         }

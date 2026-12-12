@@ -1,7 +1,7 @@
 // Who viewed which records, newest first. Admins of the practice only. Search words are never kept.
 import { Link, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { AccessKind, AccessLog, AccessLogEntry, StaffList } from '@practice/shared';
+import { can, type AccessKind, type AccessLog, type AccessLogEntry, type StaffList } from '@practice/shared';
 import { api } from '../api.ts';
 import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDateTime, useCurrentPractice } from '../ui.tsx';
@@ -39,7 +39,7 @@ export function AccessLogPage() {
   const { practice, loading } = useCurrentPractice();
   if (loading) return <p>Loading…</p>;
   if (!practice) return <NotFound />;
-  if (practice.role !== 'admin') {
+  if (!can(practice.roles, 'admin')) {
     return <main className="narrow"><h1>Access log</h1><p>Only admins can see the access log.</p></main>;
   }
   return <Log orgId={practice.id} />;

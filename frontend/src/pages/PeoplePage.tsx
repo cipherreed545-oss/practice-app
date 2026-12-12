@@ -2,18 +2,47 @@
 // Removing keeps the record: the person loses access at once, and their name stays on history.
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Member, MemberList, NewMember, Role } from '@practice/shared';
+import { ROLES, ROLE_LABELS, can, roleList, type Member, type MemberList, type NewMember, type Role } from '@practice/shared';
 import { api } from '../api.ts';
-import { ROLE_LABELS, useMe } from '../session.ts';
+import { useMe } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
 
-const ROLES: Role[] = ['admin', 'practitioner', 'data_entry'];
+/** What each role may do, in plain words, shown next to its tick box. */
+const ROLE_HINTS: Record<Role, string> = {
+  admin: 'people, access log, medicines list',
+  practitioner: 'verifies visits, sees names',
+  visiting_practitioner: 'verifies visits, sees names',
+  data_entry: 'enters visits from paper, no names',
+  front_desk: 'registers patients, sees names, no visits',
+  therapist: 'patient codes only for now',
+  pharmacist: 'patient codes only for now',
+};
+
+/** Roles in the fixed order, so a person's roles always read the same way. */
+const ordered = (roles: Role[]) => ROLES.filter((r) => roles.includes(r));
+const lowerList = (roles: Role[]) => roleList(roles).toLowerCase();
+
+/** One tick box per role. Someone may hold several. */
+function RolePicker({ label, value, onChange }: { label: string; value: Role[]; onChange: (roles: Role[]) => void }) {
+  return (
+    <fieldset className="field roles">
+      <legend>{label}</legend>
+      {ROLES.map((r) => (
+        <label key={r} className="check">
+          <input type="checkbox" checked={value.includes(r)}
+            onChange={(e) => onChange(ordered(e.target.checked ? [...value, r] : value.filter((x) => x !== r)))} />
+          {' '}{ROLE_LABELS[r]} <span className="muted">({ROLE_HINTS[r]})</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 export function PeoplePage() {
   const { practice, loading } = useCurrentPractice();
   if (loading) return <p>Loading…</p>;
   if (!practice) return <NotFound />;
-  if (practice.role !== 'admin') {
+  if (!can(practice.roles, 'admin')) {
     return (
       <main className="narrow">
         <h1>People</h1>
@@ -43,11 +72,11 @@ function People({ orgId }: { orgId: string }) {
     <main>
       <h1>People</h1>
       {message && <p className="card" role="status">{message}</p>}
-      <InviteForm orgId={orgId} onDone={async (m) => { await refresh(); setMessage(`Added ${m.displayName} as ${ROLE_LABELS[m.role].toLowerCase()}. They can now sign in.`); }} />
+      <InviteForm orgId={orgId} onDone={async (m) => { await refresh(); setMessage(`Added ${m.displayName} as ${lowerList(m.roles)}. They can now sign in.`); }} />
       <section className="card" aria-label="In this practice">
         <h2>In this practice</h2>
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th /></tr></thead>
           <tbody>
             {active.map((m) => (
               <MemberRow key={m.userId} orgId={orgId} member={m} isMe={m.userId === me.data?.userId}
@@ -72,7 +101,7 @@ function People({ orgId }: { orgId: string }) {
 function InviteForm({ orgId, onDone }: { orgId: string; onDone: (m: Member) => Promise<void> }) {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<Role>('data_entry');
+  const [roles, setRoles] = useState<Role[]>(['data_entry']);
   const add = useMutation({
     mutationFn: (body: NewMember) => api<Member>(`/api/practices/${orgId}/members`, { method: 'POST', body }),
     onSuccess: async (m) => {
@@ -83,7 +112,7 @@ function InviteForm({ orgId, onDone }: { orgId: string; onDone: (m: Member) => P
   });
   function submit(e: FormEvent) {
     e.preventDefault();
-    add.mutate({ email: email.trim(), displayName: name.trim(), role });
+    add.mutate({ email: email.trim(), displayName: name.trim(), roles });
   }
   return (
     <form className="card" onSubmit={submit} aria-label="Add a person">
@@ -91,15 +120,10 @@ function InviteForm({ orgId, onDone }: { orgId: string; onDone: (m: Member) => P
       <div className="grid">
         <label className="field"><span>Email</span><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>
         <label className="field"><span>Name shown to colleagues</span><input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="For example Dr Kulkarni" /></label>
-        <label className="field">
-          <span>Role</span>
-          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-          </select>
-        </label>
       </div>
+      <RolePicker label="Roles (tick one or more)" value={roles} onChange={setRoles} />
       <p className="muted">In the live system they get an email with a temporary password. On this development computer they appear in the dummy-user sign-in list instead.</p>
-      <button type="submit" className="primary" disabled={add.isPending}>Add person</button>
+      <button type="submit" className="primary" disabled={add.isPending || roles.length === 0}>Add person</button>
       {add.isError && <ErrorMessage error={add.error} />}
     </form>
   );
@@ -109,6 +133,8 @@ function MemberRow({ orgId, member: m, isMe, onDone }: { orgId: string; member: 
   const [confirming, setConfirming] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState(m.displayName ?? '');
+  const [editingRoles, setEditingRoles] = useState(false);
+  const [roles, setRoles] = useState<Role[]>(m.roles);
   const [error, setError] = useState<unknown>(null);
   const label = m.displayName ?? m.email ?? 'this person';
 
@@ -118,6 +144,7 @@ function MemberRow({ orgId, member: m, isMe, onDone }: { orgId: string; member: 
       await work();
       setConfirming(false);
       setEditingName(false);
+      setEditingRoles(false);
       await onDone(text);
     } catch (e) {
       setError(e);
@@ -141,10 +168,18 @@ function MemberRow({ orgId, member: m, isMe, onDone }: { orgId: string; member: 
       </td>
       <td>{m.email}</td>
       <td>
-        <select aria-label={`Role of ${label}`} value={m.role}
-          onChange={(e) => run(() => patch({ role: e.target.value }), `${label} is now ${ROLE_LABELS[e.target.value as Role].toLowerCase()}.`)}>
-          {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-        </select>
+        {editingRoles ? (
+          <>
+            <RolePicker label={`Roles of ${label}`} value={roles} onChange={setRoles} />
+            <span className="actions">
+              <button type="button" disabled={roles.length === 0}
+                onClick={() => run(() => patch({ roles }), `${label} is now ${lowerList(roles)}.`)}>Save roles</button>
+              <button type="button" onClick={() => { setRoles(m.roles); setEditingRoles(false); }}>Cancel</button>
+            </span>
+          </>
+        ) : (
+          <>{roleList(m.roles)} <button type="button" onClick={() => { setRoles(m.roles); setEditingRoles(true); }} aria-label={`Change roles of ${label}`}>Change</button></>
+        )}
       </td>
       <td>
         {confirming ? (

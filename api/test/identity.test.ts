@@ -77,7 +77,7 @@ describe('data entry', () => {
     for (const res of [await as('a_entry').get(identity(A, A_P001)), await as('a_entry').put(identity(A, A_P001), { fullName: 'X' }),
       await as('a_entry').get(search(A, 'dummy'))]) {
       expect(res.statusCode).toBe(403);
-      expect(res.json().error).toBe('Names, phone numbers and addresses are shown to practitioners and admins only.');
+      expect(res.json().error).toBe('Names, phone numbers and addresses are shown to practitioners, admins and front desk only.');
     }
     expect((await as('a_pract').get(identity(A, A_P001))).json().fullName).toBe('Dummy Person A1');
   });

@@ -1,6 +1,6 @@
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { PatientDetail, Timeline } from '@practice/shared';
+import { can, type PatientDetail, type Timeline } from '@practice/shared';
 import { api } from '../api.ts';
 import { useNames } from '../session.ts';
 import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
@@ -9,6 +9,7 @@ import { ScanPages } from '../scans.tsx';
 import { ConsentSection } from '../ConsentSection.tsx';
 import { IdentitySection } from '../IdentitySection.tsx';
 import { PatientViews } from './AccessLogPage.tsx';
+import { useBranches } from './BranchesPage.tsx';
 
 /** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
 export function Notice({ state }: { state: unknown }) {
@@ -48,6 +49,7 @@ export function PatientPage() {
 
   const p = patient.data;
   const base = `/practices/${practice.id}/patients/${p.id}`;
+  const clinical = can(practice.roles, 'clinical');
   return (
     <main>
       <p><Link to={`/practices/${practice.id}/patients`}>← Patients</Link></p>
@@ -58,26 +60,35 @@ export function PatientPage() {
 
       <Notice state={location.state} />
 
-      <p className="actions">
-        <Link className="button primary" to={`${base}/visits/new?mode=historical`}>Add old visit from paper</Link>{' '}
-        <Link className="button" to={`${base}/visits/new?mode=new`}>Add new visit</Link>
-      </p>
+      {clinical ? (
+        <>
+          <p className="actions">
+            <Link className="button primary" to={`${base}/visits/new?mode=historical`}>Add old visit from paper</Link>{' '}
+            <Link className="button" to={`${base}/visits/new?mode=new`}>Add new visit</Link>
+          </p>
 
-      <TimelineList orgId={practice.id} patientId={p.id} />
+          <TimelineList orgId={practice.id} patientId={p.id} />
 
-      <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={practice.role !== 'data_entry'} />
+          <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={can(practice.roles, 'identity')} />
+        </>
+      ) : (
+        <p className="muted">Visits and scanned pages are shown to practitioners, admins and data entry only.</p>
+      )}
 
-      <IdentitySection orgId={practice.id} patientId={p.id} canSee={practice.role !== 'data_entry'} />
+      <IdentitySection orgId={practice.id} patientId={p.id} canSee={can(practice.roles, 'identity')} />
 
-      <ConsentSection orgId={practice.id} patientId={p.id} canRecord={practice.role !== 'data_entry'} />
+      {clinical && <ConsentSection orgId={practice.id} patientId={p.id} canRecord={can(practice.roles, 'consent')} />}
 
-      {practice.role === 'admin' && <PatientViews orgId={practice.id} patientId={p.id} />}
+      {can(practice.roles, 'admin') && <PatientViews orgId={practice.id} patientId={p.id} />}
     </main>
   );
 }
 
 function TimelineList({ orgId, patientId }: { orgId: string; patientId: string }) {
   const nameOf = useNames(orgId);
+  const branches = useBranches(orgId);
+  // Name the branch only when the practice has more than one.
+  const branchOf = (id: string) => ((branches.data?.length ?? 0) > 1 ? branches.data!.find((b) => b.id === id)?.name : undefined);
   const tl = useQuery({
     queryKey: ['timeline', orgId, patientId],
     queryFn: () => api<Timeline>(`/api/practices/${orgId}/patients/${patientId}/timeline`),
@@ -105,6 +116,7 @@ function TimelineList({ orgId, patientId }: { orgId: string; patientId: string }
                 {v.daysSincePrevious === null ? 'Earliest visit' : `${v.daysSincePrevious} days after the previous visit`}
                 {' · '}
                 {v.entryMode === 'historical' ? 'entered from paper' : 'new visit'}
+                {branchOf(v.branchId) && <> · at {branchOf(v.branchId)}</>}
                 {v.scanCount > 0 && <> · {v.scanCount} scanned {v.scanCount === 1 ? 'page' : 'pages'}</>}
                 {' · '}
                 entered by {nameOf(v.enteredBy)}
