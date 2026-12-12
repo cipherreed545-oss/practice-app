@@ -3,6 +3,7 @@
 // levels; practitioners can look. Nothing is ever changed or deleted: every change is a new line in
 // the batch's history.
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ADJUST_REASONS, ADJUST_REASON_LABELS, STOCK_UNITS, STOCK_UNIT_LABELS, can,
@@ -340,7 +341,10 @@ function SendForm({ orgId, batch: b, branches, onDone }: {
   );
 }
 
-const KIND_LABELS: Record<string, string> = { received: 'Received', adjusted: 'Adjusted', transfer_out: 'Sent to', transfer_in: 'Came from' };
+const KIND_LABELS: Record<string, string> = {
+  received: 'Received', adjusted: 'Adjusted', transfer_out: 'Sent to', transfer_in: 'Came from',
+  dispensed: 'Dispensed', returned: 'Taken back from a patient',
+};
 
 function History({ orgId, batch: b, branches }: { orgId: string; batch: StockBatch; branches: Branch[] }) {
   const names = useNames(orgId);
@@ -360,6 +364,7 @@ function History({ orgId, batch: b, branches }: { orgId: string; batch: StockBat
             <td>
               {KIND_LABELS[m.kind] ?? m.kind}
               {m.otherBranchId && ` ${branches.find((x) => x.id === m.otherBranchId)?.name ?? 'another branch'}`}
+              {m.visitId && <> (<Link to={`/practices/${orgId}/dispensing/${m.visitId}`}>see the prescription</Link>)</>}
               {m.reason && `: ${ADJUST_REASON_LABELS[m.reason]}`}
               {m.reference && `, invoice ${m.reference}`}
               {m.note && `. ${m.note}`}

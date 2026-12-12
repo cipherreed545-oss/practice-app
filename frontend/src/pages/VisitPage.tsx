@@ -274,6 +274,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           {verified && <> · verified by {nameOf(existing.verifiedBy)} on {formatDate(existing.verifiedAt)}</>}
           {' · '}form version {existing.schemaVersion}
           {fromAi && <> · {existing.dataOrigin === 'ai_extracted_edited' ? 'filled in by AI, then edited' : 'filled in by AI'}</>}
+          {verified && can(practice.roles, 'dispense') && <> · <Link to={`/practices/${orgId}/dispensing/${existing.id}`}>Dispense medicines</Link></>}
         </p>
       )}
       {arrived && (

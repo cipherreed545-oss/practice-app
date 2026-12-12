@@ -41,11 +41,11 @@ const medicineSchema = {
 } as const;
 const movementSchema = {
   type: 'object', additionalProperties: false,
-  required: ['id', 'kind', 'quantity', 'reason', 'reference', 'note', 'otherBranchId', 'createdBy', 'createdAt'],
+  required: ['id', 'kind', 'quantity', 'reason', 'reference', 'note', 'otherBranchId', 'visitId', 'createdBy', 'createdAt'],
   properties: {
     id: { type: 'string' }, kind: { type: 'string' }, quantity: { type: 'integer' }, reason: { type: ['string', 'null'] },
     reference: { type: ['string', 'null'] }, note: { type: ['string', 'null'] }, otherBranchId: { type: ['string', 'null'] },
-    createdBy: { type: ['string', 'null'] },
+    visitId: { type: ['string', 'null'] }, createdBy: { type: ['string', 'null'] },
     createdAt: { type: 'string', format: 'date-time' },
   },
 } as const;
@@ -226,7 +226,7 @@ export async function stockRoutes(app: FastifyInstance) {
         const r = await ctx.tx.query<StockMovement>(
           `select m.id, m.kind, m.quantity, m.reason, m.reference, m.note,
                   (select o.branch_id from stock_movements o where o.transfer_id = m.transfer_id and o.id <> m.id) as "otherBranchId",
-                  m.created_by as "createdBy", m.created_at as "createdAt"
+                  m.visit_id as "visitId", m.created_by as "createdBy", m.created_at as "createdAt"
              from stock_movements m where m.org_id = $1 and m.batch_id = $2 order by m.created_at, m.kind desc, m.id`, [ctx.orgId, batch.id]);
         return { batch, movements: r.rows };
       }),

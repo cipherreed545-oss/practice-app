@@ -20,6 +20,7 @@ import { registrationRoutes } from './routes/registrations.ts';
 import { terminologyRoutes } from './routes/terminology.ts';
 import { formularyRoutes } from './routes/formulary.ts';
 import { stockRoutes } from './routes/stock.ts';
+import { dispensingRoutes } from './routes/dispensing.ts';
 import { identityRoutes } from './routes/identity.ts';
 import { accessLogRoutes } from './routes/accessLog.ts';
 import { appointmentRoutes } from './routes/appointments.ts';
@@ -174,6 +175,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(terminologyRoutes);
   app.register(formularyRoutes);
   app.register(stockRoutes);
+  app.register(dispensingRoutes);
   app.register(identityRoutes);
   app.register(accessLogRoutes);
   app.register(appointmentRoutes);

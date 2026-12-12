@@ -310,7 +310,7 @@ export interface DevAccountList {
 }
 
 export type AccessKind = 'patient' | 'timeline' | 'visit' | 'identity' | 'identity_search' | 'scans' | 'scan_image'
-  | 'consents' | 'members' | 'review_queue' | 'access_log' | 'schedule' | 'queue';
+  | 'consents' | 'members' | 'review_queue' | 'access_log' | 'schedule' | 'queue' | 'prescriptions';
 
 /** One view of a record. Search words are never kept, only how many results a search returned. */
 export interface AccessLogEntry {
@@ -450,7 +450,7 @@ export interface StockAdjust {
   note?: string | null;
 }
 
-export type StockMovementKind = 'received' | 'adjusted' | 'transfer_out' | 'transfer_in';
+export type StockMovementKind = 'received' | 'adjusted' | 'transfer_out' | 'transfer_in' | 'dispensed' | 'returned';
 
 export interface StockMovement {
   id: string;
@@ -461,6 +461,8 @@ export interface StockMovement {
   note: string | null;
   /** For a transfer: the branch the stock went to or came from. */
   otherBranchId: string | null;
+  /** For dispensing and returns: the visit whose prescription it was (migration 022). */
+  visitId: string | null;
   createdBy: string | null;
   createdAt: string;
 }
@@ -684,4 +686,79 @@ export interface AiAccuracy {
   /** Visits read by AI and checked field by field (latest check of each). */
   checkedVisits: number;
   fields: FieldAccuracy[];
+}
+
+// Dispensing (clinic suite step 3c, migration 022). A prescription row is one medicine line of a
+// verified visit's prescription, named by its position (item, counted from 0). Pharmacists see these
+// rows and the patient code, never the rest of the visit or identity details.
+
+export interface PrescriptionRow {
+  item: number;
+  medicine: string;
+  form: string | null;
+  dose: string | null;
+  frequency: string | null;
+  timing: string | null;
+  anupana: string | null;
+  days: number | null;
+  /** The medicine in the practice's list with this name, or null if it is not on the list. */
+  medicineId: string | null;
+  unit: StockUnit | null;
+  /** How much has been given for this row so far, after any returns. */
+  dispensed: number;
+  /** Usable (not expired) stock of this medicine at the branch being dispensed from. */
+  usable: number;
+}
+
+export interface PrescriptionToDispense {
+  visitId: string;
+  visitDate: string;
+  branchId: string;
+  patientId: string;
+  patientCode: string;
+  rows: PrescriptionRow[];
+}
+
+export interface DispensingList {
+  branchId: string;
+  from: string;
+  to: string;
+  prescriptions: PrescriptionToDispense[];
+}
+
+export interface DispensedMovement {
+  id: string;
+  kind: 'dispensed' | 'returned';
+  item: number;
+  medicine: string;
+  batchId: string;
+  batchNo: string;
+  expiresOn: string;
+  unit: StockUnit;
+  branchId: string;
+  /** Positive: how much was given (dispensed) or taken back (returned). */
+  quantity: number;
+  /** For a dispensed movement: how much of it can still be returned. */
+  returnable: number;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface VisitDispensing {
+  branchId: string;
+  prescription: PrescriptionToDispense;
+  movements: DispensedMovement[];
+}
+
+export interface DispenseRequest {
+  item: number;
+  branchId: string;
+  quantity: number;
+  note?: string | null;
+}
+
+export interface DispenseReturn {
+  quantity: number;
+  note?: string | null;
 }
