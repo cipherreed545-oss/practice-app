@@ -44,7 +44,7 @@ test('an invoice from dispensed medicine and a package has the right GST, takes 
   await expect(page.getByRole('note')).toContainText('placeholders');
   const add = page.getByRole('form', { name: 'Add to the price list' });
   await add.getByLabel('Type').selectOption('medicine');
-  await add.getByLabel('Medicine').selectOption({ label: MEDICINE });
+  await add.getByRole('combobox', { name: /^Medicine/ }).selectOption({ label: MEDICINE });   // the Type list also offers "Medicine"
   await add.getByLabel('Price in rupees, including GST').fill('180');
   await add.getByRole('button', { name: 'Add' }).click();
   await expect(page.getByRole('status')).toContainText(`Added ${MEDICINE} at ₹180.00`);
