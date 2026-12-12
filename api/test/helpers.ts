@@ -3,7 +3,8 @@ import type pg from 'pg';
 import { DEV_USERS } from '@practice/shared';
 import { buildApp } from '../src/app.ts';
 import { createDevAuth, createVerifier } from '../src/auth.ts';
-import type { Config, DbSettings } from '../src/config.ts';
+import { loadAiSettings, type Config, type DbSettings } from '../src/config.ts';
+import type { ScanReader } from '../src/ai/reader.ts';
 import { createDb, createPool } from '../src/db.ts';
 import { s3Storage } from '../src/storage.ts';
 import { devIdentityProvider, type IdentityProvider } from '../src/idp.ts';
@@ -31,7 +32,7 @@ export function user(key: string): string {
 }
 
 const baseConfig = (authMode: 'dev' | 'cognito'): Config => ({
-  appEnv: 'test', authMode, host: '127.0.0.1', port: 0, db: dbSettings, storage: storageSettings,
+  appEnv: 'test', authMode, host: '127.0.0.1', port: 0, db: dbSettings, storage: storageSettings, ai: loadAiSettings({}, 'test'),
 });
 
 /** An app in development-login mode, with a pool the test can inspect. */
@@ -39,13 +40,18 @@ export async function devApp(opts: {
   poolSize?: number; logger?: object; rateLimit?: { max: number; windowMs: number }; trustedProxies?: string[];
   /** Replace some sign-in provider calls, for example to record them or make them fail. */
   idp?: Partial<IdentityProvider>;
+  /** Reading scanned pages (step 5): a fake reader, and settings such as the daily limit. */
+  scanReader?: ScanReader;
+  ai?: Partial<Config['ai']>;
 } = {}) {
   const pool = createPool(dbSettings, opts.poolSize ?? 5);
   const dev = await createDevAuth();
   // Each test app gets its own throwaway stand-in for Cognito.
   const local = devIdentityProvider(join(mkdtempSync(join(tmpdir(), 'practice-idp-')), 'accounts.json'));
   const idp = { ...local, ...opts.idp };
-  const app = buildApp({ config: { ...baseConfig('dev'), trustedProxies: opts.trustedProxies }, db: createDb(pool), storage: storageForTests.storage, idp, verifier: dev.verifier,
+  const config = baseConfig('dev');
+  const app = buildApp({ config: { ...config, trustedProxies: opts.trustedProxies, ai: { ...config.ai, ...opts.ai } }, db: createDb(pool), storage: storageForTests.storage, idp, verifier: dev.verifier,
+    scanReader: opts.scanReader,
     devSign: dev.sign, devAccounts: idp.accounts, devIsDisabled: idp.isDisabled, logger: opts.logger ?? false, rateLimit: opts.rateLimit ?? { max: 100_000, windowMs: 60_000 } });
   const login = async (key: string) => {
     const res = await app.inject({ method: 'POST', url: '/api/dev/login', payload: { userId: user(key) } });
