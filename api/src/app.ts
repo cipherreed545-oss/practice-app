@@ -22,6 +22,8 @@ import { formularyRoutes } from './routes/formulary.ts';
 import { stockRoutes } from './routes/stock.ts';
 import { identityRoutes } from './routes/identity.ts';
 import { accessLogRoutes } from './routes/accessLog.ts';
+import { scanReadingRoutes } from './routes/scanReading.ts';
+import type { ScanReader } from './ai/reader.ts';
 
 export interface AppDeps {
   config: Config;
@@ -29,6 +31,8 @@ export interface AppDeps {
   verifier: TokenVerifier;
   storage: Storage;
   idp: IdentityProvider;
+  /** Reads scanned pages with AI (step 5). Absent when AI_SCAN_READER is off, the default. */
+  scanReader?: ScanReader;
   /** Development only: the accounts the dummy-user sign-in offers, besides the fixed dummy users. */
   devAccounts?: () => { id: string; email: string }[];
   /** Development only: accounts the local stand-in for Cognito has turned off (removed people). */
@@ -161,5 +165,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.register(stockRoutes);
   app.register(identityRoutes);
   app.register(accessLogRoutes);
+  app.register(scanReadingRoutes, { reader: deps.scanReader, settings: deps.config.ai, storage: deps.storage });
   return app;
 }

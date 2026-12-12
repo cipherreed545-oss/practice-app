@@ -23,9 +23,9 @@ describe('source code', () => {
     }
   });
 
-  it('only storage.ts and idp.ts use the AWS libraries', () => {
+  it('only storage.ts, idp.ts and ai/bedrock.ts use the AWS libraries', () => {
     for (const { file, text } of sources()) {
-      if (file === 'storage.ts' || file === 'idp.ts') continue;
+      if (file === 'storage.ts' || file === 'idp.ts' || file === 'ai/bedrock.ts') continue;
       expect(text, file).not.toMatch(/@aws-sdk/);
     }
   });
