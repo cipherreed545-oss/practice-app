@@ -3,6 +3,7 @@ import type { Role } from './roles.ts';
 
 export * from './roles.ts';
 export * from './aiFields.ts';
+export * from './programmes.ts';
 
 export interface PracticeMembership {
   id: string;
@@ -310,7 +311,7 @@ export interface DevAccountList {
 }
 
 export type AccessKind = 'patient' | 'timeline' | 'visit' | 'identity' | 'identity_search' | 'scans' | 'scan_image'
-  | 'consents' | 'members' | 'review_queue' | 'access_log' | 'schedule' | 'queue' | 'prescriptions';
+  | 'consents' | 'members' | 'review_queue' | 'access_log' | 'schedule' | 'queue' | 'prescriptions' | 'programmes';
 
 /** One view of a record. Search words are never kept, only how many results a search returned. */
 export interface AccessLogEntry {

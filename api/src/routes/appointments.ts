@@ -369,21 +369,29 @@ export async function appointmentRoutes(app: FastifyInstance) {
 
   // The day ------------------------------------------------------------------------------------------
 
-  const action = (path: string, status: string, ability: 'schedule' | 'startConsult', message: string) =>
+  // Therapists (runSessions) also start and finish their own therapy appointments; the database
+  // (migration 040) refuses them anything else.
+  const action = (path: string, status: string, ability: 'schedule' | 'startConsult', message: string, therapists = false) =>
     app.post<{ Params: { orgId: string; appointmentId: string } }>(
       `/api/practices/:orgId/appointments/:appointmentId/${path}`,
       { schema: { params: idParams('appointmentId'), response: { 200: appointmentSchema } } },
       (request) =>
         inPractice(request, request.params.orgId, async (ctx) => {
-          requireAbility(ctx, ability, message);
+          if (!allowed(ctx, ability)) {
+            if (!(therapists && allowed(ctx, 'runSessions'))) requireAbility(ctx, ability, message);
+            const own = await ctx.tx.query(
+              `select 1 from appointments where id = $1 and org_id = $2 and kind = 'therapy' and staff_id = current_user_id()`,
+              [request.params.appointmentId, ctx.orgId]);
+            if (own.rowCount !== 1) throw new HttpError(403, 'Therapists start and finish only their own therapy appointments.');
+          }
           return setStatus(ctx, request.params.appointmentId, status);
         }),
     );
   action('check-in', 'checked_in', 'schedule', BOOK_ONLY);
   action('cancel', 'cancelled', 'schedule', BOOK_ONLY);
   action('no-show', 'no_show', 'schedule', BOOK_ONLY);
-  action('start', 'in_consult', 'startConsult', START_ONLY);
-  action('finish', 'done', 'schedule', BOOK_ONLY);
+  action('start', 'in_consult', 'startConsult', START_ONLY, true);
+  action('finish', 'done', 'schedule', BOOK_ONLY, true);
 
   app.get<{ Params: { orgId: string }; Querystring: { branchId: string } }>(
     '/api/practices/:orgId/queue',
