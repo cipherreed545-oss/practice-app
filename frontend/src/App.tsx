@@ -16,6 +16,9 @@ import { AccessLogPage } from './pages/AccessLogPage.tsx';
 import { BranchesPage } from './pages/BranchesPage.tsx';
 import { PharmacyPage } from './pages/PharmacyPage.tsx';
 import { RegistrationPage } from './pages/RegistrationPage.tsx';
+import { AppointmentsPage } from './pages/AppointmentsPage.tsx';
+import { QueuePage } from './pages/QueuePage.tsx';
+import { RoomsPage } from './pages/RoomsPage.tsx';
 import { NotFound } from './ui.tsx';
 import { useIdleSignOut } from './idle.ts';
 
@@ -34,6 +37,9 @@ export function App() {
       <Route path="/practices/:orgId/medicines" element={<SignedIn><MedicinesPage /></SignedIn>} />
       <Route path="/practices/:orgId/pharmacy" element={<SignedIn><PharmacyPage /></SignedIn>} />
       <Route path="/practices/:orgId/branches" element={<SignedIn><BranchesPage /></SignedIn>} />
+      <Route path="/practices/:orgId/appointments" element={<SignedIn><AppointmentsPage /></SignedIn>} />
+      <Route path="/practices/:orgId/queue" element={<SignedIn><QueuePage /></SignedIn>} />
+      <Route path="/practices/:orgId/rooms" element={<SignedIn><RoomsPage /></SignedIn>} />
       <Route path="/practices/:orgId/registration" element={<SignedIn><RegistrationPage /></SignedIn>} />
       <Route path="/practices/:orgId/access-log" element={<SignedIn><AccessLogPage /></SignedIn>} />
       <Route path="*" element={<SignedIn><NotFound /></SignedIn>} />
@@ -88,6 +94,8 @@ function Header() {
       {practice && waiting.data !== undefined && (
         <Link to={`/practices/${practice.id}/review`}>Review queue ({waiting.data})</Link>
       )}
+      {practice && can(practice.roles, 'seeSchedule') && <Link to={`/practices/${practice.id}/queue`}>Today's queue</Link>}
+      {practice && can(practice.roles, 'seeSchedule') && <Link to={`/practices/${practice.id}/appointments`}>Appointments</Link>}
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
       {practice && can(practice.roles, 'stock') && <Link to={`/practices/${practice.id}/pharmacy`}>Pharmacy</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/people`}>People</Link>}
