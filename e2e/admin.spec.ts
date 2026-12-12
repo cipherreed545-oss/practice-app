@@ -65,7 +65,7 @@ test('people, identity details and consent, end to end', async ({ page }) => {
   await page.goto(patientUrl);
   await expect(page.getByRole('row', { name: /Keeping a care record/ })).toContainText(`Given`);
   await expect(page.getByRole('row', { name: /Keeping a care record/ })).toContainText(NAME);
-  await expect(page.getByText('Names, phone numbers and addresses are shown to practitioners and admins only.')).toBeVisible();
+  await expect(page.getByText('Names, phone numbers and addresses are shown to practitioners, admins and front desk only.')).toBeVisible();
   await expect(page.getByText(PATIENT_NAME)).toHaveCount(0);
   const patientId = patientUrl.split('/patients/')[1]!;
   const direct = await apiGet(page, `/api/practices/${PRACTICE_A}/patients/${patientId}/identity`);
