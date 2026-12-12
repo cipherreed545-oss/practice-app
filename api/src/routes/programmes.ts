@@ -71,12 +71,19 @@ const summarySchema = { type: 'object', additionalProperties: false, required: s
 const sessionSchema = {
   type: 'object', additionalProperties: false,
   required: ['id', 'dayNo', 'date', 'position', 'phase', 'therapy', 'minutes', 'oilMedicineId', 'oilMedicine', 'oilQuantity',
-    'status', 'cancelReason', 'doneAt', 'appointment'],
+    'status', 'cancelReason', 'doneAt', 'oilUsed', 'appointment'],
   properties: {
     id: { type: 'string' }, dayNo: { type: 'integer' }, date: { type: 'string' }, position: { type: 'integer' },
     phase: { type: 'string' }, therapy: { type: 'string' }, minutes: { type: 'integer' }, oilMedicineId: nullableString,
     oilMedicine: nullableString, oilQuantity: { type: ['integer', 'null'] }, status: { type: 'string' },
     cancelReason: nullableString, doneAt: { type: ['string', 'null'], format: 'date-time' },
+    oilUsed: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['batchId', 'batchNo', 'unit', 'used'],
+        properties: { batchId: { type: 'string' }, batchNo: { type: 'string' }, unit: { type: 'string' }, used: { type: 'integer' } },
+      },
+    },
     appointment: {
       type: ['object', 'null'], additionalProperties: false, required: ['id', 'staffId', 'roomId', 'startsAt', 'endsAt', 'status'],
       properties: {
@@ -156,7 +163,7 @@ async function loadSummaries(ctx: PracticeContext, where: string, params: unknow
 async function loadDetail(ctx: PracticeContext, id: string): Promise<ProgrammeDetail> {
   const [p] = await loadSummaries(ctx, 'p.id = $2', [id]);
   if (!p) throw notFound();
-  const sessions = await ctx.tx.query<ProgrammeSession>(
+  const sessions = await ctx.tx.query<Omit<ProgrammeSession, 'oilUsed'>>(
     `select s.id, s.day_no as "dayNo", to_char(p.start_date + s.day_no - 1, 'YYYY-MM-DD') as date, s.position, s.phase,
             s.therapy, s.minutes, s.oil_medicine_id as "oilMedicineId", f.name as "oilMedicine", s.oil_quantity as "oilQuantity",
             s.status, s.cancel_reason as "cancelReason", s.done_at as "doneAt",
@@ -174,11 +181,18 @@ async function loadDetail(ctx: PracticeContext, id: string): Promise<ProgrammeDe
     `select n.id, n.session_id as "sessionId", n.note, n.created_by as "createdBy", n.created_at as "createdAt"
        from session_notes n join programme_sessions s on s.id = n.session_id
       where n.org_id = $1 and s.programme_id = $2 order by n.created_at, n.id`, [ctx.orgId, id]);
+  const oil = await ctx.tx.query<{ sessionId: string; batchId: string; batchNo: string; unit: string; used: number }>(
+    `select session_id as "sessionId", batch_id as "batchId", batch_no as "batchNo", unit, used
+       from programme_oil_used($1)`, [id]);
   // json_build_object writes times in PostgreSQL's format; answer them like every other time.
   const iso = (v: string) => new Date(v).toISOString();
-  const withTimes = sessions.rows.map((s) => (s.appointment
-    ? { ...s, appointment: { ...s.appointment, startsAt: iso(s.appointment.startsAt), endsAt: iso(s.appointment.endsAt) } }
-    : s));
+  const withTimes: ProgrammeSession[] = sessions.rows.map((s) => ({
+    ...s,
+    oilUsed: oil.rows.filter((o) => o.sessionId === s.id).map(({ sessionId: _s, ...o }) => o),
+    appointment: s.appointment
+      ? { ...s.appointment, startsAt: iso(s.appointment.startsAt), endsAt: iso(s.appointment.endsAt) }
+      : null,
+  }));
   return { ...p, sessions: withTimes, consents: consents.rows, notes: notes.rows };
 }
 
@@ -540,6 +554,35 @@ export async function programmeRoutes(app: FastifyInstance) {
         await ctx.tx.query('select cancel_programme_session($1, $2)', [request.params.sessionId, request.body.reason]);
         return answerDetail(ctx, prog);
       }),
+  );
+
+  // Oil that was not used goes back into the batch it came from (admins and pharmacists, from the
+  // batch's history on the Pharmacy page). Never more than the session took from that batch.
+  app.post<{ Params: { orgId: string; sessionId: string }; Body: { batchId: string; quantity: number; note?: string | null } }>(
+    '/api/practices/:orgId/programme-sessions/:sessionId/oil-return',
+    {
+      schema: {
+        params: idParams('sessionId'),
+        body: {
+          type: 'object', additionalProperties: false, required: ['batchId', 'quantity'],
+          properties: { batchId: uuid, quantity: { type: 'integer', minimum: 1, maximum: 100000 }, note: { type: ['string', 'null'], maxLength: 500 } },
+        },
+        response: { 201: { type: 'object', additionalProperties: false, required: ['returnable'], properties: { returnable: { type: 'integer' } } } },
+      },
+    },
+    async (request, reply) => {
+      const result = await inPractice(request, request.params.orgId, async (ctx) => {
+        requireAbility(ctx, 'manageStock', 'Only admins and pharmacists take oil back into stock.');
+        const b = request.body;
+        await ctx.tx.query('select return_session_oil($1, $2, $3, $4)', [request.params.sessionId, b.batchId, b.quantity, b.note ?? null]);
+        const r = await ctx.tx.query<{ returnable: number }>(
+          `select greatest(0, coalesce(-sum(quantity), 0))::integer as returnable from stock_movements
+            where org_id = $1 and programme_session_id = $2 and batch_id = $3 and kind in ('session_use', 'session_return')`,
+          [ctx.orgId, request.params.sessionId, b.batchId]);
+        return r.rows[0]!;
+      });
+      return reply.code(201).send(result);
+    },
   );
 
   app.post<{ Params: { orgId: string; sessionId: string }; Body: { note: string } }>(

@@ -43,6 +43,8 @@ def practice_g(db):
         sql.append(f"insert into memberships(user_id, org_id, roles) values ('{u}', '{ORG}', '{{{role}}}');")
         sql.append(f"insert into practice_staff values ('{ORG}', '{u}', 'G {name} (dummy)');")
     _psql("\n".join(sql))
+    # Plenty of the oil, which sessions take from stock when they start (migration 041).
+    ok("pharm", f"select receive_stock('{ORG}', '{main_branch()}', '{OIL}', 'OIL-G', '2031-06-30', 'ml', 100000);")
 
 
 def as_user(name, sql):

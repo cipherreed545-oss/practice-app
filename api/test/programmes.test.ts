@@ -47,6 +47,7 @@ const ITEMS_15 = [
 ];
 let template15: string;
 let templateToday: string;
+let oilBatch: string;
 
 async function plan(patientId = P1, startDate = dayOf(1), templateId = template15): Promise<ProgrammeDetail> {
   const res = await call('pract', 'POST', '/programmes', { branchId: MAIN, patientId, templateId, startDate });
@@ -75,6 +76,12 @@ beforeAll(async () => {
   t = await devApp();
   for (const [name, [uid]] of Object.entries(PEOPLE)) tokens[name as Who] = await t.loginAs(uid);
   tokens.b_admin = await t.login('b_admin');
+
+  // 500 ml of the oil at the main branch.
+  const stock = await call('pharm', 'POST', '/stock/receive',
+    { branchId: MAIN, medicineId: OIL, batchNo: 'OIL-1', expiresOn: '2031-06-30', unit: 'ml', quantity: 500 });
+  expect(stock.statusCode, stock.body).toBe(201);
+  oilBatch = stock.json().id;
 
   const a = await call('pract', 'POST', '/programme-templates', { name: 'Virechana 15 days (dummy)', days: 15, items: ITEMS_15 });
   expect(a.statusCode, a.body).toBe(201);
@@ -241,6 +248,24 @@ describe('a session today', () => {
     expect(detail.status).toBe('completed');
     expect(detail.sessions[0]!.status).toBe('done');
     expect(detail.notes.map((n) => n.note)).toEqual(['Tolerated well (dummy note)']);
+  });
+
+  it('took the oil from pharmacy stock when the session started, and pharmacists take back what was not used', async () => {
+    const detail: ProgrammeDetail = (await call('ther', 'GET', `/programmes/${prog.id}`)).json();
+    expect(detail.sessions[0]!.oilUsed).toEqual([{ batchId: oilBatch, batchNo: 'OIL-1', unit: 'ml', used: 40 }]);
+    const history = (await call('pharm', 'GET', `/stock/batches/${oilBatch}/movements`)).json().movements;
+    expect(history.find((m: { kind: string }) => m.kind === 'session_use')).toMatchObject({
+      quantity: -40, programmeSessionId: detail.sessions[0]!.id, returnable: 40,
+    });
+    const sid = detail.sessions[0]!.id;
+    expect((await call('ther', 'POST', `/programme-sessions/${sid}/oil-return`, { batchId: oilBatch, quantity: 5 })).statusCode).toBe(403);
+    const back = await call('pharm', 'POST', `/programme-sessions/${sid}/oil-return`, { batchId: oilBatch, quantity: 10, note: 'Left over (dummy)' });
+    expect(back.statusCode, back.body).toBe(201);
+    expect(back.json()).toEqual({ returnable: 30 });
+    expect((await call('pharm', 'POST', `/programme-sessions/${sid}/oil-return`, { batchId: oilBatch, quantity: 31 })).json().error)
+      .toMatch(/Only 30 ml/);
+    const batch = (await call('pharm', 'GET', `/stock/batches/${oilBatch}/movements`)).json().batch;
+    expect(batch.onHand).toBe(470);
   });
 
   it('therapists cannot start other kinds of appointment', async () => {

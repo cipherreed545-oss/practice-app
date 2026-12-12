@@ -47,6 +47,7 @@ const movementSchema = {
     reference: { type: ['string', 'null'] }, note: { type: ['string', 'null'] }, otherBranchId: { type: ['string', 'null'] },
     visitId: { type: ['string', 'null'] }, createdBy: { type: ['string', 'null'] },
     createdAt: { type: 'string', format: 'date-time' },
+    programmeSessionId: { type: ['string', 'null'] }, returnable: { type: 'integer' },
   },
 } as const;
 const branchQuery = {
@@ -226,7 +227,12 @@ export async function stockRoutes(app: FastifyInstance) {
         const r = await ctx.tx.query<StockMovement>(
           `select m.id, m.kind, m.quantity, m.reason, m.reference, m.note,
                   (select o.branch_id from stock_movements o where o.transfer_id = m.transfer_id and o.id <> m.id) as "otherBranchId",
-                  m.visit_id as "visitId", m.created_by as "createdBy", m.created_at as "createdAt"
+                  m.visit_id as "visitId", m.created_by as "createdBy", m.created_at as "createdAt",
+                  m.programme_session_id as "programmeSessionId",
+                  -- Oil used in a session that can still go back into this batch (migration 041).
+                  case when m.kind = 'session_use' then greatest(0, (select -sum(x.quantity) from stock_movements x
+                    where x.programme_session_id = m.programme_session_id and x.batch_id = m.batch_id
+                      and x.kind in ('session_use', 'session_return')))::integer else 0 end as returnable
              from stock_movements m where m.org_id = $1 and m.batch_id = $2 order by m.created_at, m.kind desc, m.id`, [ctx.orgId, batch.id]);
         return { batch, movements: r.rows };
       }),
