@@ -15,10 +15,14 @@ export interface FormField {
   id: string;
   label: string;
   label_mr?: string;
-  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'multi' | 'rows';
+  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'multi' | 'rows' | 'term';
+  /** For a term field: which codes of the shared vocabulary, such as diagnosis. */
+  term_kind?: string;
   required?: boolean;
   min?: number;
   max?: number;
+  /** Whole numbers only, such as a 0 to 10 score. */
+  whole?: boolean;
   options?: FormOption[];
   cols?: FormField[];
 }

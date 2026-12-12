@@ -54,3 +54,12 @@ insert into patient_identity(patient_id, org_id, full_name, phone, address) valu
   ('b2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-00000000000b', 'Dummy Person B1', 'DUMMY-PHONE', 'Dummy address B');
 
 set session_replication_role = default;
+
+-- Diagnosis codes for testing only (migration 015). Not real codes: the real AYUSH list is loaded once
+-- its source and licence are confirmed.
+insert into terminology(kind, code, label_en, label_mr, synonyms, active) values
+  ('diagnosis', 'TEST-D001', 'Joint pain (test code)', 'सांधेदुखी (चाचणी)', '{sandhivata}', true),
+  ('diagnosis', 'TEST-D002', 'Indigestion (test code)', 'अपचन (चाचणी)', '{ajirna,agnimandya}', true),
+  ('diagnosis', 'TEST-D003', 'Poor sleep (test code)', 'निद्रानाश (चाचणी)', '{anidra}', true),
+  ('diagnosis', 'TEST-D009', 'No longer offered (test code)', null, '{}', false)
+on conflict do nothing;

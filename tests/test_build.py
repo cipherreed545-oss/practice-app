@@ -46,6 +46,12 @@ def opt(code, en="X", mr="क्ष"):
     (lambda c: c["sections"][0]["fields"][2].update(options=[{**opt("x"), "retired": True}]), "every option is retired"),
     (lambda c: c["sections"][0]["fields"][3].update(type="mystery"), "unknown type"),
     (lambda c: c["sections"][0]["fields"].pop(0), "must contain patient_id"),
+    (lambda c: c["sections"][0]["fields"][2].update(whole=True), "whole may only be true, on a number"),
+    (lambda c: c["sections"][0]["fields"][3].update(whole="yes"), "whole may only be true, on a number"),
+    (lambda c: c["sections"][0]["fields"].append({"id": "dx", "label": "Codes", "type": "term", "term_kind": "diagnosis"}),
+     "a term field needs a term_kind the database checks here"),
+    (lambda c: next(f for s in c["sections"] if s["id"] == "assessment" for f in s["fields"]
+                    if f["id"] == "diagnosis_codes").update(term_kind="symptom"), "a term field needs a term_kind"),
 ])
 def test_bad_configs_are_rejected(mutate, needle):
     c = copy.deepcopy(CONFIG)
@@ -89,6 +95,47 @@ def test_schema_rejects_bad_visits(edit):
     r = sample_record()
     edit(r)
     assert list(validator().iter_errors(r)) != []
+
+
+def complaint_with(score):
+    r = sample_record()
+    r["complaints"]["items"][0]["score"] = score
+    return r
+
+
+@pytest.mark.parametrize("score", [0, 7, 10, None])
+def test_complaint_score_is_an_optional_whole_number_from_0_to_10(score):
+    assert list(validator().iter_errors(complaint_with(score))) == []
+    follow_up = dict(complaint_with(score), visit_type="follow_up")   # scored on every visit, not only the first
+    assert list(validator().iter_errors(follow_up)) == []
+
+
+@pytest.mark.parametrize("score", [-1, 11, 4.5, "7", "severe"])
+def test_complaint_score_refuses_anything_else(score):
+    assert list(validator().iter_errors(complaint_with(score))) != []
+
+
+def with_codes(codes):
+    r = sample_record()
+    r["assessment"] = {"diagnosis": "Sandhivata (dummy)", "diagnosis_codes": codes}
+    return r
+
+
+def test_diagnosis_codes_are_an_optional_list_beside_the_free_text():
+    assert list(validator().iter_errors(with_codes(["TEST-D001", "TEST-D002"]))) == []
+    assert list(validator().iter_errors(with_codes([]))) == []
+
+
+@pytest.mark.parametrize("codes", [["TEST-D001", "TEST-D001"], [f"TEST-{i}" for i in range(11)], ["two words"],
+                                   ["-starts-with-a-dash"], ["X" * 41], "TEST-D001", [1]])
+def test_diagnosis_codes_refuse_anything_but_up_to_10_different_codes(codes):
+    assert list(validator().iter_errors(with_codes(codes))) != []
+
+
+def test_whole_numbers_are_only_for_scores_marked_whole():
+    r = sample_record()
+    r["exam"]["weight_kg"] = 60.5   # other numbers may still have decimals
+    assert list(validator().iter_errors(r)) == []
 
 
 def test_baseline_sections_are_refused_on_follow_ups():
