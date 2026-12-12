@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   ADJUST_REASONS, STOCK_UNITS,
   type StockAdjust, type StockBatch, type StockMedicine, type StockMovement, type StockOverview, type StockReceive,
+  type StockTransfer, type StockTransferred,
 } from '@practice/shared';
 import { HttpError, notFound } from '../errors.ts';
 import { inPractice, requireAbility, type PracticeContext } from '../practice.ts';
@@ -40,10 +41,11 @@ const medicineSchema = {
 } as const;
 const movementSchema = {
   type: 'object', additionalProperties: false,
-  required: ['id', 'kind', 'quantity', 'reason', 'reference', 'note', 'createdBy', 'createdAt'],
+  required: ['id', 'kind', 'quantity', 'reason', 'reference', 'note', 'otherBranchId', 'createdBy', 'createdAt'],
   properties: {
     id: { type: 'string' }, kind: { type: 'string' }, quantity: { type: 'integer' }, reason: { type: ['string', 'null'] },
-    reference: { type: ['string', 'null'] }, note: { type: ['string', 'null'] }, createdBy: { type: ['string', 'null'] },
+    reference: { type: ['string', 'null'] }, note: { type: ['string', 'null'] }, otherBranchId: { type: ['string', 'null'] },
+    createdBy: { type: ['string', 'null'] },
     createdAt: { type: 'string', format: 'date-time' },
   },
 } as const;
@@ -178,6 +180,32 @@ export async function stockRoutes(app: FastifyInstance) {
       }),
   );
 
+  app.post<{ Params: { orgId: string; batchId: string }; Body: StockTransfer }>(
+    '/api/practices/:orgId/stock/batches/:batchId/transfer',
+    {
+      schema: {
+        params: batchParams,
+        body: {
+          type: 'object', additionalProperties: false, required: ['toBranchId', 'quantity'],
+          properties: { toBranchId: uuid, quantity: { type: 'integer', minimum: 1, maximum: 1000000 }, note: optionalText(500) },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: false, required: ['from', 'to'], properties: { from: batchSchema, to: batchSchema } },
+        },
+      },
+    },
+    (request) =>
+      inPractice(request, request.params.orgId, async (ctx): Promise<StockTransferred> => {
+        requireAbility(ctx, 'manageStock', CHANGE);
+        const { toBranchId, quantity: qty, note } = request.body;
+        const batch = await loadBatch(ctx, request.params.batchId);
+        await requireBranch(ctx, toBranchId);
+        const r = await ctx.tx.query<{ id: string }>('select transfer_stock($1, $2, $3, $4, $5) as id',
+          [ctx.orgId, batch.id, toBranchId, qty, note ?? null]);
+        return { from: await loadBatch(ctx, batch.id), to: await loadBatch(ctx, r.rows[0]!.id) };
+      }),
+  );
+
   app.get<{ Params: { orgId: string; batchId: string } }>(
     '/api/practices/:orgId/stock/batches/:batchId/movements',
     {
@@ -196,8 +224,10 @@ export async function stockRoutes(app: FastifyInstance) {
         requireAbility(ctx, 'stock', SEE);
         const batch = await loadBatch(ctx, request.params.batchId);
         const r = await ctx.tx.query<StockMovement>(
-          `select id, kind, quantity, reason, reference, note, created_by as "createdBy", created_at as "createdAt"
-             from stock_movements where org_id = $1 and batch_id = $2 order by created_at, id`, [ctx.orgId, batch.id]);
+          `select m.id, m.kind, m.quantity, m.reason, m.reference, m.note,
+                  (select o.branch_id from stock_movements o where o.transfer_id = m.transfer_id and o.id <> m.id) as "otherBranchId",
+                  m.created_by as "createdBy", m.created_at as "createdAt"
+             from stock_movements m where m.org_id = $1 and m.batch_id = $2 order by m.created_at, m.kind desc, m.id`, [ctx.orgId, batch.id]);
         return { batch, movements: r.rows };
       }),
   );

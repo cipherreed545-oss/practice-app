@@ -450,7 +450,7 @@ export interface StockAdjust {
   note?: string | null;
 }
 
-export type StockMovementKind = 'received' | 'adjusted';
+export type StockMovementKind = 'received' | 'adjusted' | 'transfer_out' | 'transfer_in';
 
 export interface StockMovement {
   id: string;
@@ -459,8 +459,22 @@ export interface StockMovement {
   reason: AdjustReason | null;
   reference: string | null;
   note: string | null;
+  /** For a transfer: the branch the stock went to or came from. */
+  otherBranchId: string | null;
   createdBy: string | null;
   createdAt: string;
+}
+
+export interface StockTransfer {
+  toBranchId: string;
+  quantity: number;
+  note?: string | null;
+}
+
+/** The batch the stock left and the same batch at the branch it went to. */
+export interface StockTransferred {
+  from: StockBatch;
+  to: StockBatch;
 }
 
 /** A code from the shared vocabulary, such as a diagnosis code (migration 015). */
