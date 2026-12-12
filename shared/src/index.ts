@@ -2,6 +2,7 @@
 import type { Role } from './roles.ts';
 
 export * from './roles.ts';
+export * from './aiFields.ts';
 
 export interface PracticeMembership {
   id: string;
@@ -186,6 +187,14 @@ export interface VisitEdit {
   branchId?: string;
   /** Practitioners only: save the changes and verify the result, in one step. */
   verify?: boolean;
+  /** With verify, for a visit filled in by AI: every field the reading filled in, ticked as checked. */
+  checkedFields?: string[];
+}
+
+/** Verifying a visit. A visit filled in by AI also needs every field the reading filled in, ticked. */
+export interface VerifyVisit {
+  version: string;
+  checkedFields?: string[];
 }
 
 export interface SavedVisit {
@@ -506,4 +515,29 @@ export interface ScanReadingResult {
   visit: Visit;
   run: AiRun;
   warnings: string[];
+}
+
+/** The fields of a visit filled in by AI, as a practitioner checks them before verifying. */
+export interface AiFieldCheck {
+  runId: string;
+  /** The visit's version these fields describe; verify with this version. */
+  version: string;
+  fields: import('./aiFields.ts').FieldComparison[];
+}
+
+/** How often each field read by AI was kept, changed, added or removed by the practitioner who checked it. */
+export interface FieldAccuracy {
+  /** List rows are folded together: complaints.items.*.complaint */
+  field: string;
+  kept: number;
+  changed: number;
+  added: number;
+  removed: number;
+  total: number;
+}
+
+export interface AiAccuracy {
+  /** Visits read by AI and checked field by field (latest check of each). */
+  checkedVisits: number;
+  fields: FieldAccuracy[];
 }
