@@ -343,13 +343,13 @@ begin
   end loop;
   -- Owner policies for the reads the functions below make of other practices' neighbours (none) and
   -- of the clinic's records they bill: appointments, stock movements, batches and visits.
-  execute format('create policy appt_owner_read on appointments for select using (current_user = %L)', owner);
-  execute format('create policy sm_owner_read on stock_movements for select using (current_user = %L)', owner);
-  execute format('create policy sb_owner_read on stock_batches for select using (current_user = %L)', owner);
-  execute format('create policy bi_owner_read on billing_items for select using (current_user = %L)', owner);
-  execute format('create policy pat_owner_read on patients for select using (current_user = %L)', owner);
-  execute format('create policy fm_owner_read on formulary for select using (current_user = %L)', owner);
-  execute format('create policy br_owner_read on branches for select using (current_user = %L)', owner);
+  execute format('create policy billing_owner_read on appointments for select using (current_user = %L)', owner);
+  execute format('create policy billing_owner_read on stock_movements for select using (current_user = %L)', owner);
+  execute format('create policy billing_owner_read on stock_batches for select using (current_user = %L)', owner);
+  execute format('create policy billing_owner_read on billing_items for select using (current_user = %L)', owner);
+  execute format('create policy billing_owner_read on patients for select using (current_user = %L)', owner);
+  execute format('create policy billing_owner_read on formulary for select using (current_user = %L)', owner);
+  execute format('create policy billing_owner_read on branches for select using (current_user = %L)', owner);
   execute format('create policy gst_system on gst_rates using (current_user = %L) with check (current_user = %L)', owner, owner);
 end $$;
 
