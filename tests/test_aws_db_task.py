@@ -77,6 +77,19 @@ def test_setup_migrate_create_practice_and_check(rds_like):
     assert r.returncode == 0, r.stderr
     assert run("registrations").stdout.strip().endswith("none")
 
+    # Reading pages with AI is off until the platform owner switches it on for the practice.
+    allowed = lambda: _psql(f"select allow_frontier_api from organizations where id = '{org}';", db=DB).stdout.strip()
+    assert allowed() == "f"
+    assert run("ai-reading", org, "maybe").returncode != 0
+    assert run("ai-reading", str(uuid.uuid4()), "on").returncode != 0
+    r = run("ai-reading", org, "on")
+    assert r.returncode == 0, r.stderr
+    assert allowed() == "t"
+    assert run("ai-reading", org, "off").returncode == 0
+    assert allowed() == "f"
+    assert _psql(f"select string_agg(action, ',' order by id) from audit_log where row_id = '{org}' and action like 'AI_%';",
+                 db=DB).stdout.strip() == "AI_READING_ON,AI_READING_OFF"
+
     r = run("check")
     assert r.returncode == 0, r.stderr
     assert "connected as practice_app" in r.stdout

@@ -29,6 +29,22 @@ export interface StorageSettings {
   endpoint?: string;
 }
 
+/** Reading scanned pages with AI (clinic suite step 5). Off unless AI_SCAN_READER says otherwise. */
+export interface AiSettings {
+  reader: 'off' | 'fake' | 'bedrock';
+  /** Bedrock only: always ap-south-1 (Mumbai), so page images stay in India. */
+  region: string;
+  /** Bedrock only: an in-region Anthropic model id, never a cross-region inference profile. */
+  modelId?: string;
+  /** Most pages in one reading. */
+  maxPages: number;
+  /** Most readings per practice per day (India time), a guard against runaway cost. */
+  dailyLimitPerPractice: number;
+  /** US dollars per million tokens, to log a cost with each run; unset means no cost is logged. */
+  priceInputPerMTok?: number;
+  priceOutputPerMTok?: number;
+}
+
 export interface Config {
   appEnv: string;
   authMode: AuthMode;
@@ -41,6 +57,7 @@ export interface Config {
   devIdpFile?: string;
   /** Deployed only: the load balancer's address ranges. Forwarded headers from anywhere else are ignored. */
   trustedProxies?: string[];
+  ai: AiSettings;
 }
 
 export class ConfigError extends Error {}
@@ -57,6 +74,53 @@ function privateRange(entry: string): boolean {
   if (!m || !isIPv4(m[1]!) || Number(m[2]) < 8 || Number(m[2]) > 32) return false;
   const [a, b] = m[1]!.split('.').map(Number) as [number, number];
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+// Cross-region inference profiles start with a geography (us., eu., apac., global. ...) and may send the
+// request outside India. Only a plain in-region model id is accepted.
+const CROSS_REGION = /^(global|us|us-gov|eu|apac|jp|au|ca)\./;
+
+function positiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number, max: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > max) throw new ConfigError(`${name} must be a whole number from 1 to ${max}`);
+  return n;
+}
+
+function price(env: NodeJS.ProcessEnv, name: string): number | undefined {
+  const raw = env[name]?.trim();
+  if (!raw) return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0 || n > 1000) throw new ConfigError(`${name} must be a price in US dollars per million tokens`);
+  return n;
+}
+
+/** AI settings. Off by default; the fake reader only where the development login is allowed. */
+export function loadAiSettings(env: NodeJS.ProcessEnv, appEnv: string): AiSettings {
+  const reader = env.AI_SCAN_READER?.trim() || 'off';
+  if (reader !== 'off' && reader !== 'fake' && reader !== 'bedrock') throw new ConfigError('AI_SCAN_READER must be off, fake or bedrock');
+  if (reader === 'fake' && (!DEV_LOGIN_ENVS.includes(appEnv) || env.NODE_ENV === 'production')) {
+    throw new ConfigError('The fake scan reader is only allowed when APP_ENV is local or test');
+  }
+  const ai: AiSettings = {
+    reader,
+    region: env.AI_BEDROCK_REGION?.trim() || 'ap-south-1',
+    maxPages: positiveInt(env, 'AI_MAX_PAGES', 6, 20),
+    dailyLimitPerPractice: positiveInt(env, 'AI_DAILY_LIMIT', 200, 10000),
+    priceInputPerMTok: price(env, 'AI_PRICE_INPUT_PER_MTOK_USD'),
+    priceOutputPerMTok: price(env, 'AI_PRICE_OUTPUT_PER_MTOK_USD'),
+  };
+  if (ai.region !== 'ap-south-1') throw new ConfigError('AI_BEDROCK_REGION must be ap-south-1 (Mumbai): page images stay in India');
+  if (reader === 'bedrock') {
+    const modelId = required(env, 'AI_BEDROCK_MODEL_ID');
+    if (CROSS_REGION.test(modelId)) {
+      throw new ConfigError('AI_BEDROCK_MODEL_ID must be a model in ap-south-1 itself, not a cross-region inference profile');
+    }
+    if (!/^anthropic\.claude-[a-z0-9.:-]+$/.test(modelId)) throw new ConfigError('AI_BEDROCK_MODEL_ID must be an Anthropic Claude model id');
+    ai.modelId = modelId;
+  }
+  return ai;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -98,6 +162,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       region: env.S3_REGION?.trim() || 'ap-south-1',
       endpoint: env.S3_ENDPOINT?.trim() || undefined,
     },
+    ai: loadAiSettings(env, appEnv),
   };
   if (config.storage.endpoint && !DEV_LOGIN_ENVS.includes(appEnv)) {
     // In AWS the API must talk to real S3 in its region, never to another storage service.

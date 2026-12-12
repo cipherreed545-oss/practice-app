@@ -30,7 +30,8 @@ const VISIT_COLUMNS = `
   v.visit_type as "visitType", v.entry_mode as "entryMode", v.status, v.schema_version as "schemaVersion",
   v.data, v.source_text as "sourceText", v.source_page_ref as "sourcePageRef", v.data_origin as "dataOrigin",
   v.entered_by as "enteredBy", v.verified_by as "verifiedBy", v.verified_at as "verifiedAt", v.created_at as "createdAt",
-  v.updated_at::text as "version", v.scan_ids as "scanIds", v.branch_id as "branchId"`;
+  v.updated_at::text as "version", v.scan_ids as "scanIds", v.branch_id as "branchId",
+  v.ai_run_id as "aiRunId"`;
 const FROM_VISITS = 'from visits v join patients p on p.id = v.patient_id and p.org_id = v.org_id';
 
 // ---- schemas -----------------------------------------------------------------------------------
@@ -48,7 +49,7 @@ export const visitResponse = {
   additionalProperties: false,
   required: ['id', 'patientId', 'patientCode', 'visitDate', 'visitType', 'entryMode', 'status', 'schemaVersion', 'data',
     'sourceText', 'sourcePageRef', 'dataOrigin', 'enteredBy', 'verifiedBy', 'verifiedAt', 'createdAt', 'version', 'reviews', 'scanIds',
-    'branchId', 'possibleIdentifiers'],
+    'branchId', 'possibleIdentifiers', 'aiRunId'],
   properties: {
     id: { type: 'string' }, patientId: { type: 'string' }, patientCode: { type: 'string' },
     visitDate: { type: 'string' }, visitType: { type: 'string' }, entryMode: { type: 'string' },
@@ -61,6 +62,7 @@ export const visitResponse = {
     scanIds: { type: 'array', items: { type: 'string' } },
     branchId: { type: 'string' },
     possibleIdentifiers: { type: ['array', 'null'], items: { type: 'string' } },
+    aiRunId: { type: ['string', 'null'] },
     reviews: {
       type: 'array',
       items: {
