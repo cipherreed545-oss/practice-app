@@ -46,6 +46,8 @@ def opt(code, en="X", mr="क्ष"):
     (lambda c: c["sections"][0]["fields"][2].update(options=[{**opt("x"), "retired": True}]), "every option is retired"),
     (lambda c: c["sections"][0]["fields"][3].update(type="mystery"), "unknown type"),
     (lambda c: c["sections"][0]["fields"].pop(0), "must contain patient_id"),
+    (lambda c: c["sections"][0]["fields"][2].update(whole=True), "whole may only be true, on a number"),
+    (lambda c: c["sections"][0]["fields"][3].update(whole="yes"), "whole may only be true, on a number"),
 ])
 def test_bad_configs_are_rejected(mutate, needle):
     c = copy.deepcopy(CONFIG)
@@ -89,6 +91,30 @@ def test_schema_rejects_bad_visits(edit):
     r = sample_record()
     edit(r)
     assert list(validator().iter_errors(r)) != []
+
+
+def complaint_with(score):
+    r = sample_record()
+    r["complaints"]["items"][0]["score"] = score
+    return r
+
+
+@pytest.mark.parametrize("score", [0, 7, 10, None])
+def test_complaint_score_is_an_optional_whole_number_from_0_to_10(score):
+    assert list(validator().iter_errors(complaint_with(score))) == []
+    follow_up = dict(complaint_with(score), visit_type="follow_up")   # scored on every visit, not only the first
+    assert list(validator().iter_errors(follow_up)) == []
+
+
+@pytest.mark.parametrize("score", [-1, 11, 4.5, "7", "severe"])
+def test_complaint_score_refuses_anything_else(score):
+    assert list(validator().iter_errors(complaint_with(score))) != []
+
+
+def test_whole_numbers_are_only_for_scores_marked_whole():
+    r = sample_record()
+    r["exam"]["weight_kg"] = 60.5   # other numbers may still have decimals
+    assert list(validator().iter_errors(r)) == []
 
 
 def test_baseline_sections_are_refused_on_follow_ups():

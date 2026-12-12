@@ -40,7 +40,7 @@ function ctl(f){const w=mk("div",{className:"f"});w.append(mk("span",{textConten
 if(t=="select"){i=mk("select",{innerHTML:'<option value="">-</option>'+opts(f).map(o=>'<option value="'+esc(o.code)+'">'+esc(o.label_en)+(o.label_mr?" · "+esc(o.label_mr):"")+"</option>").join("")});get=()=>i.value||null}
 else if(t=="multi"){i=mk("div",{className:"chips"});opts(f).forEach(o=>i.append(mk("label",{innerHTML:'<input type="checkbox" value="'+esc(o.code)+'"> '+lab(o)})));get=()=>[...i.querySelectorAll("input:checked")].map(x=>x.value)}
 else if(t=="textarea"){i=mk("textarea");get=()=>i.value.trim()||null}
-else{i=mk("input",{type:t=="number"?"number":t=="date"?"date":"text"});if(f.min!=null)i.min=f.min;if(f.max!=null)i.max=f.max;if(f.id=="medicine")i.setAttribute("list","fm");get=()=>t=="number"?(i.value===""?null:+i.value):(i.value.trim()||null)}
+else{i=mk("input",{type:t=="number"?"number":t=="date"?"date":"text"});if(f.min!=null)i.min=f.min;if(f.max!=null)i.max=f.max;if(t=="number")i.step=f.whole?"1":"any";if(f.id=="medicine")i.setAttribute("list","fm");get=()=>t=="number"?(i.value===""?null:+i.value):(i.value.trim()||null)}
 w.append(i);const reset=()=>{if(t=="multi")i.querySelectorAll("input").forEach(x=>x.checked=false);else i.value=""};return{el:w,get,i,reset}}
 function rows(f){const d=mk("div"),box=mk("div");let rs=[];d.append(mk("b",{textContent:f.label}),box);
 const add=()=>{const r=mk("div",{className:"row"}),cs=f.cols.map(ctl);cs.forEach(c=>r.append(c.el));const x=mk("button",{type:"button",textContent:"Remove"});x.onclick=()=>{r.remove();rs=rs.filter(q=>q.r!==r)};r.append(x);box.append(r);rs.push({r,cs})};

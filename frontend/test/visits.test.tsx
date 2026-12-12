@@ -82,6 +82,9 @@ describe('adding an old visit from paper', () => {
     const complaint = within(screen.getByRole('group', { name: 'Complaints 1' }));
     await userEvent.type(complaint.getByLabelText('Complaint'), 'cold');
     await userEvent.selectOptions(complaint.getByLabelText('Severity'), 'Mild · सौम्य');
+    const score = complaint.getByLabelText('Score (0 none, 10 worst)');   // on follow-ups too
+    expect(score).toHaveAttribute('step', '1');
+    await userEvent.type(score, '4');
     await userEvent.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     expect(await screen.findByText(/Saved the visit on 1 Dec 2019 as a draft/)).toBeInTheDocument();
@@ -89,7 +92,7 @@ describe('adding an old visit from paper', () => {
     const post = calls.find((c) => c.method === 'POST')!;
     expect(post.body).toEqual({
       visitDate: '2019-12-01', visitType: 'follow_up', entryMode: 'historical', schemaVersion: CURRENT_VERSION,
-      data: { complaints: { items: [{ complaint: 'cold', severity: 'mild' }] } },
+      data: { complaints: { items: [{ complaint: 'cold', severity: 'mild', score: 4 }] } },
       sourceText: '[name] c/o cold', sourcePageRef: 'File 1, page 5', scanIds: [],
     });
   });

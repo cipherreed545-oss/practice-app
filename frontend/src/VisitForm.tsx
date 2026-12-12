@@ -119,7 +119,8 @@ function FieldInput({ field: f, value, formulary, onChange, name, flagged }: Inp
           {label}
           <input
             type="number"
-            inputMode="decimal"
+            inputMode={f.whole ? 'numeric' : 'decimal'}
+            step={f.whole ? 1 : 'any'}
             min={f.min}
             max={f.max}
             value={value === null || value === undefined ? '' : String(value)}

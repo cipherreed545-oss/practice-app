@@ -72,6 +72,8 @@ def validate_config(c):
                 errs.extend(check_options(o, w))
         if t == "number" and "min" in f and "max" in f and f["min"] > f["max"]:
             errs.append(f"{w}: min is greater than max")
+        if "whole" in f and (t != "number" or f["whole"] is not True):
+            errs.append(f"{w}: whole may only be true, on a number")
         if t == "rows":
             cols = f.get("cols") or []
             if not cols:
@@ -150,7 +152,8 @@ def prop(f):
     elif t == "multi":
         d.update(type="array", items={"enum": codes_of(f)}, uniqueItems=True)
     elif t == "number":
-        d.update(type="number" if req else ["number", "null"])
+        kind = "integer" if f.get("whole") else "number"   # whole numbers only, such as a 0 to 10 score
+        d.update(type=kind if req else [kind, "null"])
         if "min" in f:
             d["minimum"] = f["min"]
         if "max" in f:
