@@ -10,6 +10,8 @@ import { ConsentSection } from '../ConsentSection.tsx';
 import { IdentitySection } from '../IdentitySection.tsx';
 import { PatientViews } from './AccessLogPage.tsx';
 import { useBranches } from './BranchesPage.tsx';
+import { ReadWithAi } from '../aiReading.tsx';
+import { CURRENT_VERSION } from '../formConfig.ts';
 
 /** "Saved…", "Verified…" or "Sent back…" after returning from a visit, with any warnings. */
 export function Notice({ state }: { state: unknown }) {
@@ -70,6 +72,7 @@ export function PatientPage() {
           <TimelineList orgId={practice.id} patientId={p.id} />
 
           <ScanPages orgId={practice.id} patientId={p.id} canSeeIdentity={can(practice.roles, 'identity')} />
+          <ReadWithAi orgId={practice.id} patientId={p.id} visitCount={p.visitCount} formVersion={CURRENT_VERSION} />
         </>
       ) : (
         <p className="muted">Visits and scanned pages are shown to practitioners, admins and data entry only.</p>
