@@ -54,7 +54,7 @@ async function therapyLine(page: Page, n: number, from: string, to: string, phas
   await line.getByLabel('From day').fill(from);
   await line.getByLabel('To day (optional)').fill(to);
   await line.getByLabel('Phase').selectOption({ label: phase });
-  await line.getByLabel('Therapy').fill(therapy);
+  await line.getByLabel('Therapy', { exact: true }).fill(therapy);
   await line.getByLabel('Minutes').fill(minutes);
   if (oil) {
     await line.getByLabel('Oil (optional)').selectOption({ label: OIL });
