@@ -21,6 +21,8 @@ import { AppointmentsPage } from './pages/AppointmentsPage.tsx';
 import { QueuePage } from './pages/QueuePage.tsx';
 import { RoomsPage } from './pages/RoomsPage.tsx';
 import { ProgrammePage, ProgrammesPage, ProgrammeTemplatesPage } from './pages/ProgrammesPage.tsx';
+import { BillingPage, NewInvoicePage } from './pages/BillingPage.tsx';
+import { GstReportPage, PriceListPage } from './pages/PriceListPage.tsx';
 import { NotFound } from './ui.tsx';
 import { useIdleSignOut } from './idle.ts';
 
@@ -44,6 +46,11 @@ export function App() {
       <Route path="/practices/:orgId/appointments" element={<SignedIn><AppointmentsPage /></SignedIn>} />
       <Route path="/practices/:orgId/queue" element={<SignedIn><QueuePage /></SignedIn>} />
       <Route path="/practices/:orgId/rooms" element={<SignedIn><RoomsPage /></SignedIn>} />
+      <Route path="/practices/:orgId/billing" element={<SignedIn><BillingPage /></SignedIn>} />
+      <Route path="/practices/:orgId/billing/new" element={<SignedIn><NewInvoicePage /></SignedIn>} />
+      <Route path="/practices/:orgId/billing/invoices/:invoiceId" element={<SignedIn><BillingPage /></SignedIn>} />
+      <Route path="/practices/:orgId/price-list" element={<SignedIn><PriceListPage /></SignedIn>} />
+      <Route path="/practices/:orgId/gst-report" element={<SignedIn><GstReportPage /></SignedIn>} />
       <Route path="/practices/:orgId/registration" element={<SignedIn><RegistrationPage /></SignedIn>} />
       <Route path="/practices/:orgId/programmes" element={<SignedIn><ProgrammesPage /></SignedIn>} />
       <Route path="/practices/:orgId/programmes/:programmeId" element={<SignedIn><ProgrammePage /></SignedIn>} />
@@ -88,7 +95,7 @@ function Header() {
   const waiting = useWaitingCount(practice?.id, practice?.roles);
 
   return (
-    <header className="top">
+    <header className="top no-print">
       <Link to={practice ? `/practices/${practice.id}/patients` : '/'} className="brand">
         Practice records
       </Link>
@@ -107,6 +114,7 @@ function Header() {
       {practice && <Link to={`/practices/${practice.id}/medicines`}>Medicines</Link>}
       {practice && can(practice.roles, 'stock') && <Link to={`/practices/${practice.id}/pharmacy`}>Pharmacy</Link>}
       {practice && can(practice.roles, 'dispense') && <Link to={`/practices/${practice.id}/dispensing`}>Dispensing</Link>}
+      {practice && can(practice.roles, 'bill') && <Link to={`/practices/${practice.id}/billing`}>Billing</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/people`}>People</Link>}
       {practice && can(practice.roles, 'admin') && <Link to={`/practices/${practice.id}/branches`}>Branches</Link>}
       {practice && (can(practice.roles, 'verify') || can(practice.roles, 'admin')) && <Link to={`/practices/${practice.id}/registration`}>Registration</Link>}

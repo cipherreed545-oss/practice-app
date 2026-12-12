@@ -39,12 +39,15 @@ async function failure(res: Response): Promise<ApiError> {
   return new ApiError(res.status, b.error ?? 'Something went wrong. Please try again.', b.details ?? []);
 }
 
-/** A scan image, fetched with the access token (an <img> tag cannot send it). Kept in memory only. */
-export async function apiImage(path: string): Promise<Blob> {
+/** A file the API sends (a scan image, a CSV), fetched with the access token. Kept in memory only. */
+export async function apiBlob(path: string): Promise<Blob> {
   const res = await send(path, 'GET', undefined);
   if (!res.ok) throw await failure(res);
   return res.blob();
 }
+
+/** A scan image (an <img> tag cannot send the access token). */
+export const apiImage = apiBlob;
 
 /** Upload one file as the request body. The file's name is never sent (it may contain a patient's name). */
 export async function apiUpload<T>(path: string, file: Blob): Promise<T> {

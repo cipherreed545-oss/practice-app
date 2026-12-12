@@ -132,3 +132,8 @@ button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent);
 .field-check tr.changed td:last-child, .field-check tr.added td:last-child { font-weight: 600; }
 .field-check tr.removed td:last-child { color: #8a1c1c; }
 label.check { display: inline-flex; gap: 0.35rem; align-items: center; margin-right: 1rem; }
+.invoice table td, .invoice table th { padding: 0.3rem 0.5rem; }
+@media print {
+  .no-print, .idle-warning { display: none !important; }
+  .invoice .card { border: none; padding: 0; }
+}

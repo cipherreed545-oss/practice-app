@@ -65,6 +65,9 @@ export function PatientPage() {
       {can(practice.roles, 'schedule') && (
         <p><Link to={`/practices/${practice.id}/appointments?${new URLSearchParams({ patient: p.code })}`}>Book an appointment</Link></p>
       )}
+      {can(practice.roles, 'bill') && (
+        <p><Link to={`/practices/${practice.id}/billing/new?${new URLSearchParams({ patient: p.code })}`}>Make an invoice</Link></p>
+      )}
 
       {clinical ? (
         <>
