@@ -338,6 +338,8 @@ export interface BranchEdit {
 }
 
 export interface Medicine {
+  /** Stays the same when the medicine is renamed; stock is kept against it (migration 020). */
+  id: string;
   name: string;
   active: boolean;
   createdAt: string;
@@ -354,6 +356,99 @@ export interface MedicinesAdded {
 }
 
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';
+
+/** Units stock is counted in. All batches of one medicine use one unit (migration 020). */
+export const STOCK_UNITS = ['tablet', 'capsule', 'g', 'ml', 'bottle', 'packet', 'unit'] as const;
+export type StockUnit = (typeof STOCK_UNITS)[number];
+
+export const STOCK_UNIT_LABELS: Record<StockUnit, string> = {
+  tablet: 'tablets', capsule: 'capsules', g: 'g', ml: 'ml', bottle: 'bottles', packet: 'packets', unit: 'units',
+};
+
+/** Why stock was adjusted by hand. */
+export const ADJUST_REASONS = ['count_correction', 'damaged', 'expired', 'returned_to_supplier', 'other'] as const;
+export type AdjustReason = (typeof ADJUST_REASONS)[number];
+
+export const ADJUST_REASON_LABELS: Record<AdjustReason, string> = {
+  count_correction: 'Count correction',
+  damaged: 'Damaged',
+  expired: 'Expired, written off',
+  returned_to_supplier: 'Returned to supplier',
+  other: 'Other',
+};
+
+/** One batch of a medicine at one branch, with its stock. */
+export interface StockBatch {
+  id: string;
+  branchId: string;
+  medicineId: string;
+  medicine: string;
+  batchNo: string;
+  /** As printed on the pack (YYYY-MM-DD). Usable up to and including this day, in India. */
+  expiresOn: string;
+  unit: StockUnit;
+  onHand: number;
+  expired: boolean;
+  /** Not expired, but expires within the days asked for (90 unless given). */
+  expiringSoon: boolean;
+}
+
+/** One medicine's stock at one branch. */
+export interface StockMedicine {
+  medicineId: string;
+  name: string;
+  active: boolean;
+  /** Null until the first batch is received. */
+  unit: StockUnit | null;
+  /** Stock that can be used (not expired). */
+  onHand: number;
+  /** Expired stock still on the shelf, waiting to be written off. */
+  expiredOnHand: number;
+  reorderLevel: number | null;
+  /** Usable stock is at or below the reorder level. */
+  low: boolean;
+}
+
+export interface StockOverview {
+  branchId: string;
+  /** Days ahead counted as "expiring soon". */
+  soonDays: number;
+  medicines: StockMedicine[];
+  /** Batches with stock, earliest expiry first. */
+  batches: StockBatch[];
+}
+
+export interface StockReceive {
+  branchId: string;
+  medicineId: string;
+  batchNo: string;
+  expiresOn: string;
+  unit: StockUnit;
+  quantity: number;
+  /** Supplier invoice or delivery note number. */
+  reference?: string | null;
+  note?: string | null;
+}
+
+export interface StockAdjust {
+  /** Added to the stock: negative to take away. */
+  quantity: number;
+  reason: AdjustReason;
+  note?: string | null;
+}
+
+export type StockMovementKind = 'received' | 'adjusted';
+
+export interface StockMovement {
+  id: string;
+  kind: StockMovementKind;
+  quantity: number;
+  reason: AdjustReason | null;
+  reference: string | null;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
 
 /** A code from the shared vocabulary, such as a diagnosis code (migration 015). */
 export interface Term {

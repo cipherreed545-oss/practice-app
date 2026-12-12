@@ -37,6 +37,8 @@ export type Ability =
   | 'seeSchedule'       // see the appointment calendar, leave and the queue (migration 016)
   | 'schedule'          // book, move, cancel and check in appointments; enter anyone's leave
   | 'startConsult'      // start a consultation from the queue (it opens a visit)
+  | 'stock'             // see pharmacy stock, batches and their history
+  | 'manageStock'       // receive and adjust stock, set reorder levels
   | 'admin';            // people, access log
 
 const ABILITIES: Record<Ability, readonly Role[]> = {
@@ -52,6 +54,8 @@ const ABILITIES: Record<Ability, readonly Role[]> = {
   seeSchedule: ['admin', 'practitioner', 'visiting_practitioner', 'front_desk', 'therapist'],
   schedule: ['admin', 'practitioner', 'visiting_practitioner', 'front_desk'],
   startConsult: ['admin', 'practitioner', 'visiting_practitioner'],
+  stock: ['admin', 'practitioner', 'visiting_practitioner', 'pharmacist'],
+  manageStock: ['admin', 'pharmacist'],
   admin: ['admin'],
 };
 

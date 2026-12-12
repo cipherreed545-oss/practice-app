@@ -11,8 +11,8 @@ const NOT_ALLOWED = 'Only admins and practitioners can change the medicine list.
 const MAX_NAME = 120;
 
 const medicineSchema = {
-  type: 'object', additionalProperties: false, required: ['name', 'active', 'createdAt'],
-  properties: { name: { type: 'string' }, active: { type: 'boolean' }, createdAt: { type: 'string', format: 'date-time' } },
+  type: 'object', additionalProperties: false, required: ['id', 'name', 'active', 'createdAt'],
+  properties: { id: { type: 'string' }, name: { type: 'string' }, active: { type: 'boolean' }, createdAt: { type: 'string', format: 'date-time' } },
 } as const;
 const nameSchema = { type: 'string', minLength: 1, maxLength: MAX_NAME } as const;
 
@@ -23,7 +23,7 @@ export function cleanName(raw: string): string {
 
 async function find(ctx: PracticeContext, name: string): Promise<Medicine | undefined> {
   const r = await ctx.tx.query<Medicine>(
-    'select name, active, created_at as "createdAt" from formulary where org_id = $1 and name = $2', [ctx.orgId, name]);
+    'select id, name, active, created_at as "createdAt" from formulary where org_id = $1 and name = $2', [ctx.orgId, name]);
   return r.rows[0];
 }
 
@@ -40,7 +40,7 @@ export async function formularyRoutes(app: FastifyInstance) {
     (request) =>
       inPractice(request, request.params.orgId, async (ctx): Promise<MedicineList> => {
         const r = await ctx.tx.query<Medicine>(
-          `select name, active, created_at as "createdAt" from formulary
+          `select id, name, active, created_at as "createdAt" from formulary
             where org_id = $1 and (active or $2) order by active desc, lower(name)`,
           [ctx.orgId, request.query.includeRetired ?? false]);
         return { medicines: r.rows };
