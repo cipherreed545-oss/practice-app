@@ -8,6 +8,33 @@ export interface PracticeMembership {
   name: string;
   /** Every role the person holds in this practice (at least one). */
   roles: Role[];
+  /** The person's own practitioner registration here: null when none has been entered. */
+  registration: RegistrationStatus | null;
+}
+
+/** checked: the platform owner checked it and it has not expired, so the person may verify visits. */
+export type RegistrationStatus = 'checked' | 'not_checked' | 'expired';
+
+/** A practitioner's registration with their council, as entered in a practice. */
+export interface Registration {
+  userId: string;
+  council: string;
+  registrationNumber: string;
+  /** YYYY-MM-DD, the last day it is valid. */
+  validUntil: string;
+  status: RegistrationStatus;
+  checkedAt: string | null;
+  updatedAt: string;
+}
+
+export interface RegistrationList {
+  registrations: Registration[];
+}
+
+export interface RegistrationInput {
+  council: string;
+  registrationNumber: string;
+  validUntil: string;
 }
 
 export interface MeResponse {
@@ -327,3 +354,16 @@ export interface MedicinesAdded {
 }
 
 export { DEV_PRACTICES, DEV_USERS, type DevUser } from './devUsers.ts';
+
+/** A code from the shared vocabulary, such as a diagnosis code (migration 015). */
+export interface Term {
+  code: string;
+  labelEn: string;
+  labelMr: string | null;
+  /** False once it is no longer offered; records that already have it keep it. */
+  active: boolean;
+}
+
+export interface TermList {
+  terms: Term[];
+}

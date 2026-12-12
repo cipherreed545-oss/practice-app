@@ -52,7 +52,7 @@ describe('the shared role groups', () => {
 describe('what /api/me says', () => {
   it('lists every role the person holds', async () => {
     const res = await t.app.inject({ method: 'GET', url: '/api/me', headers: bearer(tokens.owner) });
-    expect(res.json().practices).toEqual([{ id: R, name: 'Practice R (dummy, roles tests)', roles: ['admin', 'practitioner'] }]);
+    expect(res.json().practices).toEqual([{ id: R, name: 'Practice R (dummy, roles tests)', roles: ['admin', 'practitioner'], registration: null }]);
   });
 });
 

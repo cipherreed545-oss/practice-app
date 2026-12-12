@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeResponse, Visit } from '@practice/shared';
 import { A, MAIN_BRANCH, fakeApi, meA, renderAt, signedIn } from './helpers.tsx';
 
-const meAdmin: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000001', email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'] }] };
+const meAdmin: MeResponse = { userId: 'a1000000-0000-0000-0000-000000000001', email: 'a.admin@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles: ['admin'], registration: null }] };
 const branchesApi = `/api/practices/${A}/branches`;
 const KOTHRUD = { id: 'a6000000-0000-0000-0000-000000000002', name: 'Kothrud (dummy)', isMain: false, status: 'active' as const, createdAt: '2026-02-01T00:00:00Z' };
 const OLD = { ...KOTHRUD, id: 'a6000000-0000-0000-0000-000000000003', name: 'Old place (dummy)', status: 'closed' as const };

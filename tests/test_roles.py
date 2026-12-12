@@ -30,6 +30,9 @@ def practice_d(db):
         sql.append(f"insert into users(id, email) values ('{uid}', 'd_{name}@example.test');")
         sql.append(f"insert into memberships(user_id, org_id, roles) values ('{uid}', '{ORG_D}', '{{{roles}}}');")
         sql.append(f"insert into practice_staff values ('{ORG_D}', '{uid}', 'd_{name} (dummy)');")
+        if "practitioner" in roles:   # checked registrations, so they can verify (migration 014)
+            sql.append(f"insert into practitioner_registrations(org_id, user_id, council, registration_number, valid_until, checked_at) "
+                       f"values ('{ORG_D}', '{uid}', 'Dummy council', 'DUMMY-D-{name}', '2099-12-31', now());")
     sql += [
         f"insert into patients(id, org_id, code) values ('{D_PATIENT}', '{ORG_D}', 'D-001');",
         f"insert into patient_identity values ('{D_PATIENT}', '{ORG_D}', 'Dummy Person D1', '000', 'x');",

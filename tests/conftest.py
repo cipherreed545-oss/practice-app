@@ -84,6 +84,11 @@ def db():
         if org:
             seed.append(f"insert into memberships(user_id, org_id, roles) values ('{uid}','{org}','{{{role}}}');")
             seed.append(f"insert into practice_staff values ('{org}','{uid}','{n} (dummy)');")
+    # Practitioners' registrations, already checked by the platform owner, so they can verify.
+    for n, (uid, org, role) in USERS.items():
+        if role == "practitioner":
+            seed.append(f"insert into practitioner_registrations(org_id,user_id,council,registration_number,valid_until,checked_at) "
+                        f"values ('{org}','{uid}','Dummy council','DUMMY-{n}','2099-12-31',now());")
     seed.append(f"insert into patients(id,org_id,code) values ('{PAT['A1']}','{ORG_A}','A-001'),"
                 f"('{PAT['A2']}','{ORG_A}','A-002'),('{PAT['B1']}','{ORG_B}','B-001');")
     seed.append(f"insert into patient_identity values ('{PAT['A1']}','{ORG_A}','Dummy Person A1','000','x'),"

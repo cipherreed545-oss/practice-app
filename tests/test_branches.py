@@ -28,6 +28,8 @@ def practice_e(db):
     for name, uid in E.items():
         sql.append(f"insert into users(id, email) values ('{uid}', 'e_{name}@example.test');")
         sql.append(f"insert into memberships(user_id, org_id, roles) values ('{uid}', '{ORG_A}', '{{{roles[name]}}}');")
+    sql.append(f"insert into practitioner_registrations(org_id, user_id, council, registration_number, valid_until, checked_at) "
+               f"values ('{ORG_A}', '{E['a_pract']}', 'Dummy council', 'DUMMY-E-1', '2099-12-31', now());")
     _psql("\n".join(sql))
 
 

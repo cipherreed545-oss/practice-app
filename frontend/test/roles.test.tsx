@@ -8,7 +8,7 @@ const PID = 'a2000000-0000-0000-0000-000000000001';
 const patientApi = `/api/practices/${A}/patients/${PID}`;
 const patient = { id: PID, code: 'P001', createdAt: '2026-01-05T10:00:00Z', visitCount: 0, lastVisitDate: null, hasIdentity: true, consents: [] };
 const identity = { fullName: 'Dummy Person A1', phone: '0000000000', address: 'Dummy address A', updatedAt: '2026-01-06T10:00:00Z' };
-const me = (roles: Role[]): MeResponse => ({ userId: 'a1000000-0000-0000-0000-000000000009', email: 'x@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles }] });
+const me = (roles: Role[]): MeResponse => ({ userId: 'a1000000-0000-0000-0000-000000000009', email: 'x@example.test', practices: [{ id: A, name: 'Practice A (dummy)', roles, registration: roles.some((r) => r === 'practitioner' || r === 'visiting_practitioner') ? 'checked' : null }] });
 
 function patientPage(roles: Role[]) {
   signedIn();

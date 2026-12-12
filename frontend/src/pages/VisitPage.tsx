@@ -7,7 +7,7 @@ import { can, type EntryMode, type NewVisit, type PatientDetail, type PracticeMe
 import { ApiError, api } from '../api.ts';
 import { CURRENT_VERSION, configFor, copyableData, dataToSave, placeLabel, type FormConfig } from '../formConfig.ts';
 import { useNames } from '../session.ts';
-import { ErrorMessage, NotFound, formatDate, useCurrentPractice } from '../ui.tsx';
+import { ErrorMessage, NotFound, RegistrationNeeded, formatDate, useCurrentPractice } from '../ui.tsx';
 import { VisitForm } from '../VisitForm.tsx';
 import { ScanViewer, pageReference, useScans } from '../scans.tsx';
 import { useMedicines } from './MedicinesPage.tsx';
@@ -129,6 +129,8 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
   const branchChoices = (branches.data ?? []).filter((b) => b.status === 'active' || b.id === existing?.branchId);
   const mainBranch = branches.data?.find((b) => b.isMain)?.id ?? '';
   const isPractitioner = can(practice.roles, 'verify');
+  // Only while their registration has been checked and is current (migration 014).
+  const canVerifyNow = isPractitioner && practice.registration === 'checked';
   const verified = existing?.status === 'verified';
   const readOnly = verified && !can(practice.roles, 'editVerified');
   const fromReview = params.get('from') === 'review';
@@ -368,14 +370,14 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
           {!readOnly && (
             <div className="actions">
               {(!existing || dirty) && (
-                <button type="submit" className={isPractitioner && existing ? undefined : 'primary'} disabled={busy}>
+                <button type="submit" className={canVerifyNow && existing ? undefined : 'primary'} disabled={busy}>
                   {existing ? 'Save changes' : 'Save as draft'}
                 </button>
               )}
-              {isPractitioner && existing && dirty && (
+              {canVerifyNow && existing && dirty && (
                 <button type="button" className="primary" disabled={busy} onClick={() => askThenVerify('save')}>Save changes and verify</button>
               )}
-              {isPractitioner && existing && !dirty && !verified && (
+              {canVerifyNow && existing && !dirty && !verified && (
                 <button type="button" className="primary" disabled={busy} onClick={() => askThenVerify('verify')}>Verify</button>
               )}
               {isPractitioner && existing && !dirty && !verified && !sendBackOpen && (
@@ -384,6 +386,7 @@ function VisitEditor({ practice, patient, config, mode, existing }: EditorProps)
               <Link to={backUrl}>Cancel</Link>
             </div>
           )}
+          {isPractitioner && !canVerifyNow && existing && !verified && <RegistrationNeeded orgId={orgId} />}
           {confirmVerify && (
             <div className="card notice" role="alertdialog" aria-label="Verify anyway?">
               <p>When it was last saved, this visit may have contained the patient's name or phone number in: {flaggedWords}. Verify anyway?</p>
